@@ -546,22 +546,22 @@ public class MainActivity extends Activity {
         header.setPadding(dp(isTablet()?24:12),dp(8),dp(isTablet()?24:12),dp(8));header.setElevation(dp(6));
         // بلا أيقونة جدول بجانب العنوان (طلب Sky): العنوان وحده في سطر واحد
         LinearLayout titles=col();
-        TextView headerTitle=tv("جدول المدرسة",isTablet()?22:19,Color.WHITE,true);
+        TextView headerTitle=tv("جدول المدرسة",isTablet()?25:22,Color.WHITE,true);
         headerTitle.setSingleLine(true);
         titles.addView(headerTitle);
-        headerSub=tv("",11,Color.argb(225,255,255,255),false);
+        headerSub=tv("",13,Color.argb(235,255,255,255),false);
         headerSub.setMaxLines(1);headerSub.setSingleLine(true);headerSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titles.addView(headerSub);
         header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
         // زر إجراءات القسم المدمج في الشريط العلوي (حضور/انضباط/اختبارات فقط):
         // بديل صغير عن الشريط السفلي الكبير، يفتح قائمة بكل إجراءات القسم
         stuActionsBtn=new Button(this);
-        stuActionsBtn.setText("⚡");stuActionsBtn.setTextColor(Color.WHITE);stuActionsBtn.setTextSize(17);
+        stuActionsBtn.setText("⚡");stuActionsBtn.setTextColor(Color.WHITE);stuActionsBtn.setTextSize(15);
         stuActionsBtn.setTypeface(null,Typeface.BOLD);
         stuActionsBtn.setBackground(round(Color.argb(60,255,255,255),14));stuActionsBtn.setAllCaps(false);
         stuActionsBtn.setPadding(0,0,0,0);
         stuActionsBtn.setContentDescription(tr("إجراءات القسم"));
-        LinearLayout.LayoutParams abp=new LinearLayout.LayoutParams(dp(42),dp(40));
+        LinearLayout.LayoutParams abp=new LinearLayout.LayoutParams(dp(36),dp(34));
         abp.setMarginEnd(dp(6));stuActionsBtn.setLayoutParams(abp);
         stuActionsBtn.setVisibility(View.GONE);
         stuActionsBtn.setOnClickListener(v->{haptic(v);
@@ -569,32 +569,32 @@ public class MainActivity extends Activity {
         header.addView(stuActionsBtn);
         // زر بحث شامل أيقوني في الشريط العلوي يفتح البحث دون أخذ مساحة من الرئيسية
         Button searchBtn=new Button(this);
-        searchBtn.setText("🔍");searchBtn.setTextColor(Color.WHITE);searchBtn.setTextSize(16);
+        searchBtn.setText("🔍");searchBtn.setTextColor(Color.WHITE);searchBtn.setTextSize(14);
         searchBtn.setBackground(round(Color.argb(60,255,255,255),14));searchBtn.setAllCaps(false);
         searchBtn.setPadding(0,0,0,0);
         searchBtn.setContentDescription(tr("🔎 بحث شامل"));
-        LinearLayout.LayoutParams sbp=new LinearLayout.LayoutParams(dp(42),dp(40));
+        LinearLayout.LayoutParams sbp=new LinearLayout.LayoutParams(dp(36),dp(34));
         sbp.setMarginEnd(dp(6));searchBtn.setLayoutParams(sbp);
         searchBtn.setOnClickListener(v->{haptic(v);globalSearchDialog();});
         header.addView(searchBtn);
         // زرا اللغة والمظهر جنبًا إلى جنب: «ع» للعربية و«E» للإنجليزية (الحالية)، وشمس/هلال للمظهر
         Button langBtn=new Button(this);
-        langBtn.setText(Lang.en?"E":"ع");langBtn.setTextColor(Color.WHITE);langBtn.setTextSize(16);
+        langBtn.setText(Lang.en?"E":"ع");langBtn.setTextColor(Color.WHITE);langBtn.setTextSize(14);
         langBtn.setTypeface(null,Typeface.BOLD);
         langBtn.setBackground(round(Color.argb(60,255,255,255),14));langBtn.setAllCaps(false);
         langBtn.setPadding(0,0,0,0);
         langBtn.setContentDescription(Lang.en?"Language: English":"اللغة: العربية");
-        LinearLayout.LayoutParams lbp=new LinearLayout.LayoutParams(dp(42),dp(40));
+        LinearLayout.LayoutParams lbp=new LinearLayout.LayoutParams(dp(36),dp(34));
         lbp.setMarginEnd(dp(6));langBtn.setLayoutParams(lbp);
         langBtn.setOnClickListener(v->{Lang.set(this,!Lang.en);rebuildInPlace();});
         header.addView(langBtn);
         Button theme=new Button(this);
-        theme.setText(dark?"☀":"☾");theme.setTextColor(Color.WHITE);theme.setTextSize(18);
+        theme.setText(dark?"☀":"☾");theme.setTextColor(Color.WHITE);theme.setTextSize(16);
         theme.setTypeface(null,Typeface.BOLD);
         theme.setBackground(round(Color.argb(60,255,255,255),14));theme.setAllCaps(false);
         theme.setPadding(0,0,0,0);
         theme.setContentDescription(dark?tr("الوضع النهاري"):tr("الوضع الليلي"));
-        theme.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(40)));
+        theme.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(34)));
         theme.setOnClickListener(v->{Store.setDark(this,!dark);rebuildInPlace();});
         header.addView(theme);
         root.addView(header);
@@ -644,7 +644,8 @@ public class MainActivity extends Activity {
                 updateBadge=dot;dot.setVisibility(Updater.updateAvailable(this)?View.VISIBLE:View.GONE);
                 item.addView(wrap,new LinearLayout.LayoutParams(iconDp(33,40),iconDp(27,34)));
             }else item.addView(icon,new LinearLayout.LayoutParams(iconDp(27,34),iconDp(27,34)));
-            if(sel){TextView navLab=tv(labels[i],10,Color.WHITE,true);navLab.setSingleLine(true);
+            // الرئيسية (i==0): أيقونة فقط بلا تسمية تحتها (طلب Sky) — باقي التبويبات تحتفظ بتسميتها عند الاختيار
+            if(sel&&i!=0){TextView navLab=tv(labels[i],10,Color.WHITE,true);navLab.setSingleLine(true);
                 navLab.setGravity(Gravity.CENTER);item.addView(navLab);}
             item.setContentDescription(tr(labels[i]));
             item.setOnClickListener(v->{haptic(v);switchTab(idx);});
