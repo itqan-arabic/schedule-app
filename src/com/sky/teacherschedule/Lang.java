@@ -23,13 +23,13 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 3.8.1","Schedule — version 3.8.1"},
+        {"Schedule — إصدار 3.8.2","Schedule — version 3.8.2"},
         {"✓× الحضور والغياب","✓× Attendance"},{"⭐ السلوك والمشاركة والواجب","⭐ Behavior, participation & homework"},
         {"📝 درجات الاختبارات","📝 Exam grades"},
         {"اختر الفصل ثم القسم: الحضور والغياب، أو درجات السلوك والمشاركة والواجب أسبوعيًا من ٥، أو درجات الكويز والاختبار النهائي","Choose a class, then a section: attendance, weekly behavior/participation/homework out of 5, or quiz and final exam grades"},
         {"اضغط ✓/× للحضور والغياب، أو اسحب بطاقة الطالب يمينًا للحاضر ويسارًا للغائب. الحفظ تلقائي.","Tap ✓/× for attendance, or swipe a student card right for present and left for absent. Saving is automatic."},
         {"⭐ درجات الأسبوع من ٥: السلوك والمشاركة والواجب","⭐ Weekly grades out of 5: behavior, participation, homework"},
-        {"الأسبوع","Week"},{"الأسبوع ","Week "},{"⭐ الكل ٥/٥ هذا الأسبوع","⭐ Everyone 5/5 this week"},
+        {"الأسبوع","Week"},{"أسبوع الحضور والغياب","Attendance week"},{"أسبوع الحضور ","Attendance week "},{"أسبوع الدرجات ","Weekly grades week "},{"درجة كل كويز من ٢٠، ودرجة الاختبار النهائي من ٤٠","Each quiz is out of 20, and the final exam is out of 40"},{"كويز ١ /٢٠","Quiz 1 /20"},{"كويز ٢ /٢٠","Quiz 2 /20"},{"الاختبار النهائي /٤٠","Final exam /40"},{"الأسبوع ","Week "},{"⭐ الكل ٥/٥ هذا الأسبوع","⭐ Everyone 5/5 this week"},
         {"🧭 السلوك","🧭 Behavior"},{"🙋 المشاركة","🙋 Participation"},{"📚 الواجب","📚 Homework"},
         {"درجات أسبوعية","Weekly grades"},
         {"📝 درجات الكويز والاختبار النهائي","📝 Quiz and final exam grades"},

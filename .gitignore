@@ -1,8 +1,4 @@
+*.apk
 *.keystore
 keystore-password.txt
-*.apk
-*.idsig
 build/
-backup-*.tar.gz
-preview-*.png
-sample-*.png

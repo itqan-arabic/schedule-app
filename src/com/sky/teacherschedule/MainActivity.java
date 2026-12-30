@@ -16,7 +16,7 @@ import android.widget.*;
 import java.util.*;
 import java.io.InputStream;
 
-/** Schedule 3.8.1 — جداول الطلاب / جداول المعلمين / الإشراف */
+/** Schedule 3.8.2 — جداول الطلاب / جداول المعلمين / الإشراف */
 public class MainActivity extends Activity {
     // لوحة الألوان
     boolean dark;
@@ -1162,7 +1162,7 @@ public class MainActivity extends Activity {
             }
         }
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 3.8.1",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 3.8.2",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -2737,7 +2737,7 @@ public class MainActivity extends Activity {
     // ===== تبويب الطلاب: حضور ✓/× + مشاركات + واجب + درجات =====
     String stuClass="", stuDate="", stuSubject="", stuFocus="", stuSearch="";
     boolean stuAbsentOnly=false; int stuSort=0;
-    int stuSection=0, stuWeek=1, stuTerm=1, stuMidterm=1;
+    int stuSection=0, stuWeek=1, stuAttWeek=0, stuTerm=1, stuMidterm=1;
     TextView stuSummaryText, stuStickyText; LinearLayout stuBarsBox, stuCardsBox; Button stuUndoBtn;
     List<String> stuStudentsCache=new ArrayList<>();
     final Map<String,View> stuCards=new HashMap<>();
@@ -2871,12 +2871,15 @@ public class MainActivity extends Activity {
         hwb.setBackground(round(hw==1?GREEN:hw==2?RED:C_MUTED,12));}
     org.json.JSONObject studentRecord(boolean create){
         org.json.JSONArray a=Store.jsonArray(this,"studentRecords");
+        if(stuAttWeek<1)stuAttWeek=Store.attWeek(this);
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
-            if(o!=null&&o.optString("date").equals(stuDate)&&o.optString("class").equals(stuClass)
-               &&o.optString("subject").equals(stuSubject)) return o;}
+            if(o!=null&&o.optString("class").equals(stuClass)
+               &&o.optString("subject").equals(stuSubject)
+               &&(o.optInt("week",0)==stuAttWeek
+                  ||(!o.has("week")&&stuAttWeek==1&&o.optString("date").equals(stuDate)))) return o;}
         if(!create) return null;
         org.json.JSONObject o=new org.json.JSONObject();
-        try{o.put("id",System.currentTimeMillis());o.put("date",stuDate);o.put("class",stuClass);
+        try{o.put("id",System.currentTimeMillis());o.put("date",stuDate);o.put("week",stuAttWeek);o.put("class",stuClass);
             o.put("subject",stuSubject);o.put("marks",new org.json.JSONObject());
             o.put("participation",new org.json.JSONObject());o.put("homework",new org.json.JSONObject());}
         catch(Exception ignored){}
@@ -2884,6 +2887,7 @@ public class MainActivity extends Activity {
         return o;
     }
     void saveStudentRecord(org.json.JSONObject rec){
+        try{if(!rec.has("week"))rec.put("week",stuAttWeek<1?Store.attWeek(this):stuAttWeek);}catch(Exception ignored){}
         org.json.JSONArray a=Store.jsonArray(this,"studentRecords");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
             if(o!=null&&o.optLong("id")==rec.optLong("id")){
@@ -2918,6 +2922,8 @@ public class MainActivity extends Activity {
         ScrollView stuScroll=page();
         LinearLayout body=bodyOf(stuScroll);
         if(stuDate.isEmpty())stuDate=todayStr();
+        if(stuAttWeek<1)stuAttWeek=Store.attWeek(this);
+        migrateExamMax();
         List<String> cls=classesList();
         if(stuClass.isEmpty()&&!cls.isEmpty())stuClass=cls.get(0);
         LinearLayout hero=col();hero.setBackground(grad(Color.rgb(6,78,59),GREEN));
@@ -2995,6 +3001,19 @@ public class MainActivity extends Activity {
             +"  •  مشاركات "+part+"  •  واجب مكتمل "+hwDone,15,C_TEXT,true);
         sum.addView(stuSummaryText);
         sum.addView(tv("اضغط ✓/× للحضور والغياب، أو اسحب بطاقة الطالب يمينًا للحاضر ويسارًا للغائب. الحفظ تلقائي.",12,C_MUTED,false));
+        LinearLayout awr=rowL();
+        awr.addView(tv("أسبوع الحضور والغياب",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+        Spinner awSp=newSpinner();
+        List<String> attWeeks=new ArrayList<>();
+        for(int i=1;i<=28;i++)attWeeks.add(tr("الأسبوع ")+i);
+        awSp.setAdapter(spinnerAdapter(attWeeks));awSp.setSelection(stuAttWeek-1);
+        awSp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        awSp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
+                if(pos+1!=stuAttWeek){stuAttWeek=pos+1;Store.setAttWeek(MainActivity.this,stuAttWeek);
+                    stuUndoStack.clear();showTab();}}
+            public void onNothingSelected(android.widget.AdapterView<?> p){}});
+        awr.addView(awSp);sum.addView(awr);
         // إجراءات سريعة
         LinearLayout qa1=rowL();
         Button allPresent=primaryBtn("✓ الكل حاضر",GREEN);
@@ -3131,7 +3150,7 @@ public class MainActivity extends Activity {
         if(!create)return null;
         org.json.JSONObject o=new org.json.JSONObject();
         try{o.put("id",System.currentTimeMillis()+term*10+mid);o.put("class",stuClass);
-            o.put("term",term);o.put("midterm",mid);o.put("quizMax",10);o.put("finalMax",20);
+            o.put("term",term);o.put("midterm",mid);o.put("quizMax",20);o.put("finalMax",40);
             o.put("scores",new org.json.JSONObject());}catch(Exception ignored){}
         a.put(o);Store.putJsonArray(this,"examGrades",a);return o;
     }
@@ -3155,13 +3174,13 @@ public class MainActivity extends Activity {
             if(sc==null){sc=new org.json.JSONObject();rec.put("scores",sc);}
             org.json.JSONObject st=sc.optJSONObject(name);
             if(st==null){st=new org.json.JSONObject();sc.put(name,st);}
-            if(v<0)st.remove(field);else st.put(field,v);}catch(Exception ignored){}
+            if(v<0)st.remove(field);else st.put(field,Math.min(v,field.equals("final")?40:20));}catch(Exception ignored){}
         saveExam(rec);
     }
     /** متوسط ميدتيرم كنسبة، أو -1 إن لا درجات */
     double midtermAvg(String name,int term,int mid){
         org.json.JSONObject r=examRecord(term,mid,false);if(r==null)return -1;
-        double qm=r.optDouble("quizMax",10),fm=r.optDouble("finalMax",20);
+        double qm=r.optDouble("quizMax",20),fm=r.optDouble("finalMax",40);
         double sum=0;int n=0;
         double q1=examScore(r,name,"quiz1"),q2=examScore(r,name,"quiz2"),f=examScore(r,name,"final");
         if(q1>=0&&qm>0){sum+=100*q1/qm;n++;}
@@ -3193,6 +3212,24 @@ public class MainActivity extends Activity {
         }
         return sb.toString();
     }
+    /** تثبيت درجات الاختبارات: الكويز من ٢٠ والنهائي من ٤٠، مع إعادة قياس الدرجات القديمة مرة واحدة */
+    void migrateExamMax(){
+        if(Store.examMaxV2(this))return;
+        org.json.JSONArray a=Store.jsonArray(this,"examGrades");
+        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
+            double oq=o.optDouble("quizMax",10),of=o.optDouble("finalMax",20);
+            org.json.JSONObject sc=o.optJSONObject("scores");
+            if(sc!=null){java.util.Iterator<String> it=sc.keys();
+                while(it.hasNext()){org.json.JSONObject st=sc.optJSONObject(it.next());if(st==null)continue;
+                    try{
+                        if(st.has("quiz1")&&oq>0)st.put("quiz1",Math.round(st.optDouble("quiz1")*20.0/oq*10)/10.0);
+                        if(st.has("quiz2")&&oq>0)st.put("quiz2",Math.round(st.optDouble("quiz2")*20.0/oq*10)/10.0);
+                        if(st.has("final")&&of>0)st.put("final",Math.round(st.optDouble("final")*40.0/of*10)/10.0);
+                    }catch(Exception ignored){}}}
+            try{o.put("quizMax",20);o.put("finalMax",40);}catch(Exception ignored){}}
+        Store.putJsonArray(this,"examGrades",a);
+        Store.setExamMaxV2(this);
+    }
     /** ترحيل البيانات القديمة مرة واحدة: مشاركات/واجب/سلوك اليومي -> أسبوع ١ من ٥،
         ودرجات الاختبارات القديمة -> متوسطها في كويز ١ (فصل أول، ميدتيرم ١) */
     void migrateStudentData(List<String> students){
@@ -3221,7 +3258,7 @@ public class MainActivity extends Activity {
             for(String name:students){
                 double[] g=studentGradeAgg(stuClass,name);
                 if(g[1]>0){int t=stuTerm,m=stuMidterm;stuTerm=1;stuMidterm=1;
-                    examPut(name,"quiz1",Math.round(g[0]/10.0*10)/10.0);
+                    examPut(name,"quiz1",Math.round(g[0]/5.0*10)/10.0);
                     stuTerm=t;stuMidterm=m;}
             }
         }
@@ -3246,7 +3283,7 @@ public class MainActivity extends Activity {
         r.addView(tv("الأسبوع",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         Spinner wk=newSpinner();
         List<String> weeks=new ArrayList<>();
-        for(int i=1;i<=20;i++)weeks.add(tr("الأسبوع ")+i);
+        for(int i=1;i<=28;i++)weeks.add(tr("الأسبوع ")+i);
         wk.setAdapter(spinnerAdapter(weeks));wk.setSelection(stuWeek-1);
         wk.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         wk.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -3320,27 +3357,7 @@ public class MainActivity extends Activity {
             r2.addView(b);}
         head.addView(r2);
         org.json.JSONObject rec=examRecord(stuTerm,stuMidterm,false);
-        double qm=rec==null?10:rec.optDouble("quizMax",10);
-        double fm=rec==null?20:rec.optDouble("finalMax",20);
-        LinearLayout r3=rowL();
-        EditText quizMaxF=input("درجة الكويز الكاملة");quizMaxF.setText(trimNum(qm));
-        quizMaxF.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        quizMaxF.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        EditText finalMaxF=input("درجة النهائي الكاملة");finalMaxF.setText(trimNum(fm));
-        finalMaxF.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        finalMaxF.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        Button saveMax=ghostBtn("حفظ الدرجات الكاملة",GREEN);
-        saveMax.setOnClickListener(v->{
-            try{double nq=Double.parseDouble(quizMaxF.getText().toString().trim());
-                double nf=Double.parseDouble(finalMaxF.getText().toString().trim());
-                if(nq<=0||nf<=0)throw new Exception();
-                pushUndo("درجات الاختبارات");
-                org.json.JSONObject rr=examRecord(stuTerm,stuMidterm,true);
-                rr.put("quizMax",nq);rr.put("finalMax",nf);saveExam(rr);
-                Toast.makeText(this,tr("حُفظت الدرجات الكاملة")+" ✓",Toast.LENGTH_SHORT).show();showTab();
-            }catch(Exception e){Toast.makeText(this,tr("اكتب درجات كاملة صحيحة"),Toast.LENGTH_LONG).show();}});
-        r3.addView(quizMaxF);r3.addView(finalMaxF);head.addView(r3);
-        saveMax.setLayoutParams(fullW(46));head.addView(saveMax);
+        head.addView(tv("درجة كل كويز من ٢٠، ودرجة الاختبار النهائي من ٤٠",14,TEAL,true));
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
         stuUndoBtn.setLayoutParams(fullW(46));
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
@@ -3349,7 +3366,7 @@ public class MainActivity extends Activity {
         head.addView(stuUndoBtn);
         head.addView(reportRow());
         body.addView(head);
-        String[] labels={"كويز ١","كويز ٢","الاختبار النهائي"};
+        String[] labels={"كويز ١ /٢٠","كويز ٢ /٢٠","الاختبار النهائي /٤٠"};
         String[] fields={"quiz1","quiz2","final"};
         int idx=0;
         for(String n:students){
@@ -3804,7 +3821,9 @@ public class MainActivity extends Activity {
     }
     String studentReportText(){
         StringBuilder sb=new StringBuilder();
-        sb.append(tr("تقرير طلاب الفصل ")).append(stuClass).append(" — ").append(stuDate);
+        sb.append(tr("تقرير طلاب الفصل ")).append(stuClass).append(" — ").append(stuDate)
+            .append(" — ").append(tr("أسبوع الحضور ")).append(stuAttWeek)
+            .append(" — ").append(tr("أسبوع الدرجات ")).append(stuWeek);
         if(!stuSubject.isEmpty())sb.append(" — ").append(subjectName(stuSubject));
         sb.append("\n").append(tr("الاسم | الحضور | مشاركة الأسبوع /٥ | واجب الأسبوع /٥ | الاختبارات | متوسط السنة | سلوك الأسبوع /٥")).append("\n");
         for(String[] r:studentReportRows())
@@ -3848,7 +3867,8 @@ public class MainActivity extends Activity {
     }
     void exportStudentCsv(){
         StringBuilder sb=new StringBuilder("\uFEFF");
-        sb.append("No,Name,Attendance,Weekly participation /5,Weekly homework /5,Exams (T1M1 Q1/Q2/Final ...),Year average,Weekly behavior /5,Behavior note\n");
+        sb.append("Attendance week,").append(stuAttWeek).append(",Weekly grades week,").append(stuWeek).append("\n");
+        sb.append("No,Name,Attendance,Weekly participation /5,Weekly homework /5,Exams Q1/20 Q2/20 Final/40 (T1M1 ...),Year average,Weekly behavior /5,Behavior note\n");
         for(String[] r:studentReportRows()){
             sb.append(r[0]).append(",\"").append(r[1].replace("\"","\"\"")).append("\",")
               .append(r[2]).append(",").append(r[3]).append(",").append(r[4]).append(",")

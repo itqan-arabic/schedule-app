@@ -53,6 +53,10 @@ public class Store {
         return Math.max(70,Math.min(150,v));}
     public static void setFontScaleEn(Context c,int v){
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
+    public static int attWeek(Context c){return Math.max(1,Math.min(28,prefs(c).getInt("attWeek",1)));}
+    public static void setAttWeek(Context c,int v){prefs(c).edit().putInt("attWeek",Math.max(1,Math.min(28,v))).apply();}
+    public static boolean examMaxV2(Context c){return prefs(c).getBoolean("examMaxV2",false);}
+    public static void setExamMaxV2(Context c){prefs(c).edit().putBoolean("examMaxV2",true).apply();}
     public static int appIcon(Context c){return prefs(c).getInt("appIcon",0);}
     public static void setAppIcon(Context c,int v){prefs(c).edit().putInt("appIcon",v).apply();}
     public static boolean lessonAlert(Context c){return prefs(c).getBoolean("lessonAlert",true);}
@@ -78,7 +82,7 @@ public class Store {
             s.put("dark",dark(c));s.put("langEn",langEn(c));
             s.put("myTeacher",myTeacher(c));s.put("appIcon",appIcon(c));s.put("autoMute",autoMute(c));
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
-            s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));
+            s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));
             root.put("settings",s);
             return root.toString(2);
         }catch(Exception e){return "{}";}
@@ -97,7 +101,7 @@ public class Store {
             if(root.has("studentRecords"))ed.putString("studentRecords",root.getJSONArray("studentRecords").toString());
             if(root.has("grades"))ed.putString("grades",root.getJSONArray("grades").toString());
             if(root.has("weeklyGrades"))ed.putString("weeklyGrades",root.getJSONArray("weeklyGrades").toString());
-            if(root.has("examGrades"))ed.putString("examGrades",root.getJSONArray("examGrades").toString());
+            if(root.has("examGrades")){ed.putString("examGrades",root.getJSONArray("examGrades").toString());ed.putBoolean("examMaxV2",false);}
             if(root.has("events"))ed.putString("events",root.getJSONArray("events").toString());
             if(root.has("settings")){
                 JSONObject s=root.getJSONObject("settings");
@@ -114,6 +118,7 @@ public class Store {
                 ed.putInt("fontSize",s.optInt("fontSize",1));
                 if(s.has("fontScaleAr"))ed.putInt("fontScaleAr",Math.max(70,Math.min(150,s.optInt("fontScaleAr",100))));
                 if(s.has("fontScaleEn"))ed.putInt("fontScaleEn",Math.max(70,Math.min(150,s.optInt("fontScaleEn",100))));
+                if(s.has("attWeek"))ed.putInt("attWeek",Math.max(1,Math.min(28,s.optInt("attWeek",1))));
             }
             ed.apply();
             return entries.length();
