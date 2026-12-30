@@ -100,12 +100,14 @@ public class MainActivity extends Activity {
     void switchTab(int idx){
         if(idx==tab&&content!=null&&content.getChildCount()>0){return;}
         tab=idx;
-        if(tab!=4)hideStuActionBar();
+        if(tab<4||tab>6)hideStuActionBar();
         int[] hc = tab==3? new int[]{Color.rgb(154,52,18),ORANGE,GOLD}
                  : tab==1? new int[]{Color.rgb(8,74,110),TEAL,CYAN}
                  : tab==2? new int[]{Color.rgb(30,27,150),BLUE,CYAN}
                  : tab==4? new int[]{Color.rgb(6,78,59),GREEN,CYAN}
                  : tab==5? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
+                 : tab==6? new int[]{Color.rgb(30,64,175),BLUE,CYAN}
+                 : tab==7? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
                  :         new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)};
         if(headerView!=null)headerView.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc));
         for(int i=0;i<navItems.size();i++){boolean sel=i==tab;
@@ -409,6 +411,18 @@ public class MainActivity extends Activity {
                 bk.lineTo(cx+9*u,cy+7*u);bk.lineTo(cx+3*u,cy+8.5f*u);bk.close();cv.drawPath(bk,p);
                 Path chk=new Path();chk.moveTo(cx+4.6f*u,cy+3.8f*u);chk.lineTo(cx+5.8f*u,cy+5.2f*u);
                 chk.lineTo(cx+7.8f*u,cy+2.2f*u);cv.drawPath(chk,p);
+            }else if(kind==8){ // انضباط: نجمة
+                Path st=new Path();
+                for(int i=0;i<10;i++){double ang=-Math.PI/2+i*Math.PI/5;float rr=i%2==0?8.5f*u:3.8f*u;
+                    float x=cx+(float)Math.cos(ang)*rr,y=cy+(float)Math.sin(ang)*rr;
+                    if(i==0)st.moveTo(x,y);else st.lineTo(x,y);}
+                st.close();cv.drawPath(st,p);
+            }else if(kind==9){ // اختبارات: ورقة وقلم
+                cv.drawRoundRect(new RectF(cx-7*u,cy-8*u,cx+5*u,cy+8*u),2*u,2*u,p);
+                cv.drawLine(cx-4*u,cy-3*u,cx+2*u,cy-3*u,p);
+                cv.drawLine(cx-4*u,cy+1*u,cx+2*u,cy+1*u,p);
+                Path pen=new Path();pen.moveTo(cx+3*u,cy+8*u);pen.lineTo(cx+9*u,cy+2*u);
+                pen.lineTo(cx+6.5f*u,cy-0.5f*u);pen.lineTo(cx+0.5f*u,cy+5.5f*u);pen.close();cv.drawPath(pen,p);
             }else{ // المزيد
                 p.setStyle(Paint.Style.FILL);
                 cv.drawCircle(cx-6*u,cy,1.9f*u,p);cv.drawCircle(cx,cy,1.9f*u,p);cv.drawCircle(cx+6*u,cy,1.9f*u,p);
@@ -457,7 +471,7 @@ public class MainActivity extends Activity {
     void applyWidgetIntent(Intent i){
         if(i==null) return;
         int t=i.getIntExtra("widgetTab",-1);
-        if(t>=0&&t<=5){tab=t;schoolSub=0;}
+        if(t>=0&&t<=7){tab=t==5?7:t;schoolSub=0;} // توافق: 5 قديمًا = الإعدادات
         String g=i.getStringExtra("widgetGrid");
         if(g!=null&&!g.isEmpty()) gridSelected=g;
         String sc=i.getStringExtra("widgetStudentClass");
@@ -490,7 +504,8 @@ public class MainActivity extends Activity {
     protected void onStart(){super.onStart();
         if(Store.lockEnabled(this)&&unlocked&&stoppedAt>0
            &&System.currentTimeMillis()-stoppedAt>60000){unlocked=false;lockScreen();}}
-    int accent(){ return tab==3?ORANGE:tab==1?TEAL:tab==2?BLUE:tab==4?GREEN:tab==5?PURPLE:NAVY; }
+    int accent(){ return tab==3?ORANGE:tab==1?TEAL:tab==2||tab==6?BLUE:tab==4?GREEN:tab==5||tab==7?PURPLE:NAVY; }
+    boolean isStudentTab(){return tab>=4&&tab<=6;}
     GradientDrawable grad(int a,int b){return gradR(a,b,24);}
     GradientDrawable gradR(int a,int b,int r){
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{a,b});
@@ -520,6 +535,8 @@ public class MainActivity extends Activity {
                  : tab==2? new int[]{Color.rgb(30,27,150),BLUE,CYAN}
                  : tab==4? new int[]{Color.rgb(6,78,59),GREEN,CYAN}
                  : tab==5? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
+                 : tab==6? new int[]{Color.rgb(30,64,175),BLUE,CYAN}
+                 : tab==7? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
                  :         new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)};
         LinearLayout header=rowL();headerView=header;
         GradientDrawable headerBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc);
@@ -595,11 +612,11 @@ public class MainActivity extends Activity {
         navBg.setStroke(dp(1),C_LINE);
         LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);
         navLp.setMargins(dp(14),dp(6),dp(14),dp(14));navBar.setLayoutParams(navLp);
-        String[] labels={"الرئيسية","جداول الطلاب","جداول المعلمين","الإشراف","متابعة الطلاب","المزيد"};
-        int[] kinds={5,6,2,3,7,4};
-        int[] accents={NAVY,TEAL,BLUE,ORANGE,GREEN,PURPLE};
+        String[] labels={"الرئيسية","جداول الطلاب","جداول المعلمين","الإشراف","الحضور والغياب","تقارير الانضباط","اختبارات الطلاب","المزيد"};
+        int[] kinds={5,6,2,3,7,8,9,4};
+        int[] accents={NAVY,TEAL,BLUE,ORANGE,GREEN,PURPLE,BLUE,PURPLE};
         navItems.clear();navIcons.clear();
-        for(int i=0;i<6;i++){
+        for(int i=0;i<8;i++){
             final int idx=i;
             LinearLayout item=col();item.setGravity(Gravity.CENTER);navItems.add(item);
             item.setPadding(dp(4),dp(8),dp(4),dp(8));
@@ -608,7 +625,7 @@ public class MainActivity extends Activity {
                 if(!noPageAnim){item.setScaleX(0.9f);item.setScaleY(0.9f);
                 item.animate().scaleX(1f).scaleY(1f).setDuration(220).start();}}
             IconView icon=new IconView(this,kinds[i],sel?Color.WHITE:C_MUTED);navIcons.add(icon);
-            if(i==5){
+            if(i==7){
                 FrameLayout wrap=new FrameLayout(this);
                 wrap.addView(icon,new FrameLayout.LayoutParams(iconDp(32,38),iconDp(32,38)));
                 TextView dot=new TextView(this);dot.setText("●");dot.setTextColor(RED);
@@ -617,8 +634,8 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams dlp=new FrameLayout.LayoutParams(dp(16),dp(16));
                 dlp.gravity=Gravity.TOP|Gravity.END;wrap.addView(dot,dlp);
                 updateBadge=dot;dot.setVisibility(Updater.updateAvailable(this)?View.VISIBLE:View.GONE);
-                item.addView(wrap,new LinearLayout.LayoutParams(iconDp(38,44),iconDp(32,38)));
-            }else item.addView(icon,new LinearLayout.LayoutParams(iconDp(32,38),iconDp(32,38)));
+                item.addView(wrap,new LinearLayout.LayoutParams(iconDp(33,40),iconDp(27,34)));
+            }else item.addView(icon,new LinearLayout.LayoutParams(iconDp(27,34),iconDp(27,34)));
             item.setContentDescription(tr(labels[i]));
             item.setOnClickListener(v->{haptic(v);switchTab(idx);});
             LinearLayout.LayoutParams nip=new LinearLayout.LayoutParams(0,-2,1);
@@ -663,7 +680,7 @@ public class MainActivity extends Activity {
     void updateHeaderSub(){
         updateTodayBar();
         if(headerSub==null)return;
-        String[] tabNames={"لوحة اليوم في لمحة","جداول الفصول والطلاب","جداول المعلمين","إشراف بوابة المدرسة","متابعة الطلاب والحضور والانضباط","الإدخال والإعدادات"};
+        String[] tabNames={"لوحة اليوم في لمحة","جداول الفصول والطلاب","جداول المعلمين","إشراف بوابة المدرسة","حضور وغياب الطلاب","تقارير انضباط الصف وملاحظات المعلم","اختبارات الطلاب ودرجاتهم","الإعدادات وأسماء الطلاب"};
         long now=System.currentTimeMillis();
         if(cachedDutyCount<0||now-cachedDutyAt>3000){cachedDutyCount=Store.loadDuties(this).size();cachedDutyAt=now;}
         headerSub.setText(tr(tabNames[tab]+"  •  "+entries.size()+" حصة  •  "+cachedDutyCount+" مهمة إشراف"));
@@ -675,7 +692,7 @@ public class MainActivity extends Activity {
         LinearLayout body=col();int pad=isTablet()?36:16;body.setPadding(dp(pad),dp(12),dp(pad),dp(28));pageBody=body;
         sv.addView(body);sv.setTag(body);
         content.removeAllViews();content.addView(sv);
-        if(!noPageAnim&&tab!=4){body.setAlpha(0f);body.setTranslationY(dp(18));
+        if(!noPageAnim&&!isStudentTab()){body.setAlpha(0f);body.setTranslationY(dp(18));
         body.animate().alpha(1f).translationY(0).setDuration(320)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
         return sv;
@@ -686,7 +703,7 @@ public class MainActivity extends Activity {
         else if(tab==1)showSchool(false);
         else if(tab==2)showSchool(true);
         else if(tab==3)showDutyTab();
-        else if(tab==4)showStudentsTab();
+        else if(isStudentTab())showStudentsTab(tab-4);
         else showMore();
         updateHeaderSub();
     }
@@ -926,8 +943,12 @@ public class MainActivity extends Activity {
         body.addView(bigSectionCard("جدول الإشراف",
             td!=null?("مشرف اليوم: "+td.teacher+"  •  صباحًا 6:15–7:00 وانصراف من 12:15"):"إشراف بوابة المدرسة والتنبيهات اليومية",
             Color.rgb(154,52,18),ORANGE,3,()->{switchTab(3);}));
-        body.addView(bigSectionCard("متابعة الطلاب","الحضور ✓ والغياب × والمشاركات والواجب ودرجات الاختبارات",
+        body.addView(bigSectionCard("الحضور والغياب","تسجيل حضور الطلاب ✓ والغياب × وتقرير الأسبوع لفصل كامل",
             Color.rgb(6,78,59),GREEN,7,()->{switchTab(4);}));
+        body.addView(bigSectionCard("تقارير الانضباط","السلوك والمشاركة والواجب وملاحظات المعلم وتقرير فصل كامل",
+            Color.rgb(76,29,149),PURPLE,8,()->{switchTab(5);}));
+        body.addView(bigSectionCard("اختبارات الطلاب","درجات الكويز والاختبار النهائي وتقرير درجات فصل كامل",
+            Color.rgb(30,64,175),BLUE,9,()->{switchTab(6);}));
         // 3) الباقي: حصص المعلم اليوم، الاحتياطي، التقويم — كل ميزة مرة واحدة
         if(ti>=0&&!me.isEmpty()){
             List<Store.Entry> todays=new ArrayList<>();
@@ -942,7 +963,7 @@ public class MainActivity extends Activity {
             c.addView(tv("اختر اسمك لعرض حصصك اليومية هنا",16,C_TEXT,true));
             Button pick=primaryBtn("🙋 من أنا؟ — اختر اسمك من الإعدادات",PURPLE);
             pick.setLayoutParams(fullW(52));
-            pick.setOnClickListener(v->{switchTab(5);});
+            pick.setOnClickListener(v->{switchTab(7);});
             c.addView(pick);body.addView(c);
         }else{
             body.addView(emptyState("اليوم عطلة أسبوعية","استمتع بيومك، وجدول الأسبوع في تبويبي الطلاب والمعلمين"));
@@ -1435,6 +1456,33 @@ public class MainActivity extends Activity {
         }
         if(setNoResults!=null)setNoResults.setVisibility(visible==0?View.VISIBLE:View.GONE);
     }
+    /** أسماء الطلاب تُضاف وتُدار من الإعدادات فقط */
+    LinearLayout studentNamesSettingsCard(){
+        LinearLayout c=card();
+        List<String> cls=classesList();
+        if(stuClass.isEmpty()&&!cls.isEmpty())stuClass=cls.get(0);
+        c.addView(tv("أضف أسماء الطلاب هنا لكل فصل (كتابة أو استيراد)، وستظهر تلقائيًا في تبويبات الحضور والغياب وتقارير الانضباط واختبارات الطلاب.",13,C_MUTED,false));
+        LinearLayout r=rowL();
+        r.addView(tv("الفصل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+        r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}));
+        c.addView(r);
+        c.addView(tv("أسماء الطلاب والفصول تُضاف وتُدار من الإعدادات 👥",12,C_MUTED,false));
+        int count=(stuClass.isEmpty()||stuClass.equals("—"))?0:Store.students(this,stuClass).size();
+        c.addView(tvRaw(tr("عدد طلاب الفصل المختار: ")+count,14,accentText(GREEN),true));
+        LinearLayout br=rowL();
+        Button manage=ghostBtn("👥 أسماء الطلاب",BLUE);
+        Button imp=ghostBtn("📥 استيراد أسماء",PURPLE);
+        Button addOne=ghostBtn("＋ طالب",GREEN);
+        manage.setOnClickListener(v->studentListDialog(stuClass));
+        imp.setOnClickListener(v->importStudentNamesChooser());
+        addOne.setOnClickListener(v->addStudentDialog());
+        for(Button bb:new Button[]{manage,imp,addOne}){bb.setSingleLine(false);bb.setEllipsize(null);
+            bb.setTextSize(13*fontScale);bb.setMinHeight(dp(54));
+            LinearLayout.LayoutParams bbp=new LinearLayout.LayoutParams(0,dp(54),1);
+            bbp.setMargins(dp(4),dp(6),dp(4),dp(6));bb.setLayoutParams(bbp);}
+        br.addView(manage);br.addView(imp);br.addView(addOne);c.addView(br);
+        return c;
+    }
     void showMore(){
         LinearLayout body=bodyOf(page());
         // «...» للإعدادات فقط — لا إحصائيات هنا (إحصائيات الحضور في تبويب الطلاب)
@@ -1456,6 +1504,9 @@ public class MainActivity extends Activity {
         LinearLayout gProfile=settingsGroup(body,"🙋 من أنا؟",
             "من أنا أنا مين اسمي المعلم حسابي حصصي تنبيهاتي who am i my name teacher profile account");
         gProfile.addView(myTeacherCard());
+        LinearLayout gNames=settingsGroup(body,"👥 أسماء الطلاب والفصول",
+            "أسماء طلاب فصل فصول استيراد إضافة قائمة student names classes roster import add list");
+        gNames.addView(studentNamesSettingsCard());
         LinearLayout gAlerts=settingsGroup(body,"🔔 التنبيهات والجرس",
             "تنبيه حصة جرس مدرسة صوت رنين منبه دقيق alerts bell sound ring exact alarm notification");
         LinearLayout setCard=card();gAlerts.addView(setCard);
@@ -1682,7 +1733,7 @@ public class MainActivity extends Activity {
         LinearLayout gAbout=settingsGroup(body,"ℹ️ حول التطبيق والتحديث",
             "حول إصدار دليل استخدام تحديث about version guide update");
         LinearLayout about=card();gAbout.addView(about);
-        about.addView(tv("Schedule — إصدار 7.3.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 7.4.0",15,C_TEXT,true));
         Button guideB=ghostBtn("📖 دليل الاستخدام السريع",TEAL);
         guideB.setLayoutParams(fullW(52));guideB.setSingleLine(false);
         guideB.setOnClickListener(v->{haptic(v);userGuideDialog();});
@@ -4242,7 +4293,8 @@ public class MainActivity extends Activity {
             +tr(" يبدأ ")+shortDate(next.start);
         return tr("📅 إجمالي أسابيع الدراسة: ")+total+tr(" — انتهت أسابيع الدراسة لهذا العام");
     }
-    void showStudentsTab(){
+    void showStudentsTab(int section){
+        stuSection=section;
         hideStuActionBar();
         stuRecCache=null;examRecCache.clear();stuClassStudentsCache.clear();
         ScrollView stuScroll=page();
@@ -4252,15 +4304,15 @@ public class MainActivity extends Activity {
             hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
             LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
             hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
-            hero.addView(tv("متابعة الطلاب",24,Color.WHITE,true));
+            hero.addView(tv(section==0?"الحضور والغياب":section==1?"تقارير الانضباط":"اختبارات الطلاب",24,Color.WHITE,true));
             body.addView(hero);
             LinearLayout gate=card();
             gate.addView(tv("⚠️ حدّث التقويم الأكاديمي أولًا",19,accentText(ORANGE),true));
-            gate.addView(tv("أيام الدراسة المحسوبة الآن 0 وأسابيع الدراسة 0، ولا تُحتسب إجازات ولا أيام اختبارات. لا يمكن دخول متابعة الطلاب حتى تختار في الإعدادات التقويم السعودي أو المصري وينجح تحديثه من الإنترنت من الجهة الرسمية التعليمية؛ عندها تُحسب الأسابيع والإجازات وأيام الاختبارات من التقويم ويُفتح هذا القسم.",15,C_TEXT,false));
+            gate.addView(tv("أيام الدراسة المحسوبة الآن 0 وأسابيع الدراسة 0، ولا تُحتسب إجازات ولا أيام اختبارات. لا يمكن فتح تبويبات الطلاب حتى تختار في الإعدادات التقويم السعودي أو المصري وينجح تحديثه من الإنترنت من الجهة الرسمية التعليمية؛ عندها تُحسب الأسابيع والإجازات وأيام الاختبارات من التقويم ويُفتح هذا القسم.",15,C_TEXT,false));
             gate.addView(tvRaw(tr("أيام الدراسة المحسوبة: ")+"0  •  "+tr("أسابيع الدراسة المحسوبة: ")+"0  •  "+tr("أيام الإجازات المحسوبة: ")+"0  •  "+tr("أيام الاختبارات المحسوبة: ")+"0",14,accentText(ORANGE),true));
             Button go=primaryBtn("⚙️ الذهاب إلى الإعدادات لتحديث التقويم الأكاديمي",PURPLE);
             go.setLayoutParams(fullW(54));go.setSingleLine(false);
-            go.setOnClickListener(v->{haptic(v);switchTab(5);});
+            go.setOnClickListener(v->{haptic(v);switchTab(7);});
             gate.addView(go);
             body.addView(gate);
             return;
@@ -4275,12 +4327,16 @@ public class MainActivity extends Activity {
         migrateExamMax();migrateOldAttendance();
         List<String> cls=classesList();
         if(stuClass.isEmpty()&&!cls.isEmpty())stuClass=cls.get(0);
-        LinearLayout hero=col();hero.setBackground(grad(Color.rgb(6,78,59),GREEN));
+        LinearLayout hero=col();
+        hero.setBackground(grad(section==0?Color.rgb(6,78,59):section==1?Color.rgb(76,29,149):Color.rgb(30,64,175),
+            section==0?GREEN:section==1?PURPLE:BLUE));
         hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
         hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
-        hero.addView(tv("متابعة الطلاب",24,Color.WHITE,true));
-        hero.addView(tv("اختر الفصل ثم القسم: الحضور والغياب، أو تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥)، أو درجات الكويز والاختبار النهائي",14,Color.argb(235,255,255,255),false));
+        hero.addView(tv(section==0?"✓× الحضور والغياب":section==1?"⭐ تقارير الانضباط":"📝 اختبارات الطلاب",24,Color.WHITE,true));
+        hero.addView(tv(section==0?"سجّل حضور طلاب الفصل وغيابهم، واطلب تقرير الحضور والغياب الأسبوعي لفصل كامل"
+            :section==1?"السلوك والمشاركة والواجب أسبوعيًا من ٥ مع ملاحظات المعلم، وتقرير انضباط فصل كامل"
+            :"درجات الكويز والاختبار النهائي، وتقرير درجات فصل كامل",14,Color.argb(235,255,255,255),false));
         hero.addView(tvRaw(weekStatusText(),15,Color.WHITE,true));
         body.addView(hero);
         LinearLayout c=card();
@@ -4317,27 +4373,15 @@ public class MainActivity extends Activity {
             public void beforeTextChanged(CharSequence s,int a,int b,int cc){}
             public void onTextChanged(CharSequence s,int a,int b,int cc){}});
         r2.addView(dateB);r2.addView(subj);c.addView(r2);
-        LinearLayout br=rowL();
-        Button manage=ghostBtn("👥 أسماء الطلاب",BLUE);
-        Button imp=ghostBtn("📥 استيراد أسماء",PURPLE);
-        Button addOne=ghostBtn("＋ طالب",GREEN);
-        manage.setOnClickListener(v->studentListDialog(stuClass));
-        imp.setOnClickListener(v->importStudentNamesChooser());
-        addOne.setOnClickListener(v->addStudentDialog());
-        for(Button bb:new Button[]{manage,imp,addOne}){bb.setSingleLine(false);bb.setEllipsize(null);
-            bb.setTextSize(13*fontScale);bb.setMinHeight(dp(54));
-            LinearLayout.LayoutParams bbp=new LinearLayout.LayoutParams(0,dp(54),1);
-            bbp.setMargins(dp(4),dp(6),dp(4),dp(6));bb.setLayoutParams(bbp);}
-        br.addView(manage);br.addView(imp);br.addView(addOne);c.addView(br);
         body.addView(c);
         List<String> students=stuClass.isEmpty()?new ArrayList<>():Store.students(this,stuClass);
-        if(stuClass.isEmpty()||stuClass.equals("—")){
-            body.addView(emptyState("لا فصول بعد","أضف فصلًا جديدًا أو امسح جدول فصل أولًا"));
-            return;
-        }
-        if(students.isEmpty()){
-            body.addView(emptyState("لا طلاب مسجلون لهذا الفصل بعد",
-                "أضف الأسماء كتابةً أو الصق قائمة جاهزة أو استورد من الكاميرا أو صورة أو PDF أو ملف نصي، وستبقى محفوظة لهذا الفصل"));
+        if(stuClass.isEmpty()||stuClass.equals("—")||students.isEmpty()){
+            body.addView(emptyState(stuClass.isEmpty()||stuClass.equals("—")?"لا فصول بعد":"لا طلاب مسجلون لهذا الفصل بعد",
+                "أضف الفصل وأسماء الطلاب من الإعدادات: كتابة أو لصق قائمة أو استيراد من الكاميرا أو صورة أو PDF أو Excel، وستظهر هنا تلقائيًا"));
+            Button goNames=primaryBtn("👥 الذهاب إلى الإعدادات لإضافة أسماء الطلاب",GREEN);
+            goNames.setLayoutParams(fullW(54));goNames.setSingleLine(false);
+            goNames.setOnClickListener(v->{haptic(v);switchTab(7);});
+            body.addView(goNames);
             return;
         }
         migrateStudentData(students);
@@ -4358,18 +4402,6 @@ public class MainActivity extends Activity {
                 clampWeeksToTerm();stuUndoStack.clear();stuLastOrder.clear();showTabInPlace();}});
             termRow.addView(tb);}
         body.addView(termRow);
-        LinearLayout seg=rowL();
-        String[] segLabels={"✓× الحضور والغياب","⭐ تقرير انضباط الصف","📝 درجات الاختبارات"};
-        int[] segCols={GREEN,PURPLE,BLUE};
-        for(int i=0;i<3;i++){final int si=i;
-            Button sb=stuSection==i?primaryBtn(segLabels[i],segCols[i]):ghostBtn(segLabels[i],segCols[i]);
-            sb.setSingleLine(false);sb.setEllipsize(null);sb.setTextSize(13*fontScale);
-            sb.setMinHeight(dp(60));
-            {LinearLayout.LayoutParams sp2=new LinearLayout.LayoutParams(0,dp(60),1);
-             sp2.setMargins(dp(4),dp(6),dp(4),dp(6));sb.setLayoutParams(sp2);}
-            sb.setOnClickListener(v->{if(stuSection!=si){stuSection=si;showTabInPlace();}});
-            seg.addView(sb);}
-        body.addView(seg);
         if(stuSection==1){showWeeklySection(body,students);return;}
         if(stuSection==2){showExamSection(body,students);return;}
         org.json.JSONObject rec=studentRecord(false);
@@ -4562,13 +4594,14 @@ public class MainActivity extends Activity {
         saveWeekly(rec);
     }
     /** كل ملاحظات الطالب الأسبوعية: أسبوع -> ملاحظة */
-    java.util.TreeMap<Integer,String> weeklyNotesAll(String name){
+    java.util.TreeMap<Integer,String> weeklyNotesAll(String name){return weeklyNotesAll(name,stuTerm);}
+    java.util.TreeMap<Integer,String> weeklyNotesAll(String name,int term){
         java.util.TreeMap<Integer,String> out=new java.util.TreeMap<>();
         org.json.JSONArray a=Store.jsonArray(this,"weeklyGrades");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
             if(o==null||!o.optString("class").equals(stuClass))continue;
             int wk=o.optInt("week",0);if(wk<1||wk>Store.totalWeeks(this))continue;
-            if(Store.weekInfo(this,wk).term!=stuTerm)continue;
+            if(Store.weekInfo(this,wk).term!=term)continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             String note=st==null?"":st.optString("note","");
@@ -5357,7 +5390,7 @@ public class MainActivity extends Activity {
                 else skipped++;
             }
             Store.saveStudents(this,targetF,list);
-            stuClass=targetF;tab=4;showTabInPlace();dlg.dismiss();
+            stuClass=targetF;showTabInPlace();dlg.dismiss();
             Toast.makeText(this,tr("استُورد ")+added+tr(" اسمًا إلى ")+targetF
                 +(skipped>0?tr(" — وتخطينا ")+skipped+tr(" مكررًا موجودًا أصلًا"):""),Toast.LENGTH_LONG).show();
             };
@@ -5518,7 +5551,7 @@ void importStudentNamesExcel(Uri uri){
             }
             if(usedSheets==0){
                 Toast.makeText(this,tr("لا أسماء للحفظ — حدّد ورقةًا واحدًا على الأقل فيه أسماء"),Toast.LENGTH_LONG).show();return;}
-            stuClass=firstTarget;tab=4;showTabInPlace();dlg.dismiss();
+            stuClass=firstTarget;showTabInPlace();dlg.dismiss();
             Toast.makeText(this,tr("استُورد ")+added+tr(" اسمًا من ")+usedSheets+tr(" ورقة")
                 +(skipped>0?tr(" — وتخطينا ")+skipped+tr(" مكررًا موجودًا أصلًا"):""),Toast.LENGTH_LONG).show();
             };
@@ -5647,14 +5680,14 @@ void importStudentNamesExcel(Uri uri){
     /** دليل استخدام سريع داخل الإعدادات */
     void userGuideDialog(){
         String[][] steps={
-            {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم. اضغطه للذهاب لمتابعة الطلاب."},
+            {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم. اضغطه للذهاب لتبويب الحضور والغياب."},
             {"🙋 من أنا؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
-            {"📅 أسابيع الدراسة","من الإعدادات اختر التقويم السعودي أو المصري ليُجلب من الإنترنت من الجهة الرسمية التعليمية ويُحدَّث تلقائيًا. قبل نجاح التحديث تكون أيام وأسابيع الدراسة المحسوبة 0 ولا تُحتسب إجازات ولا أيام اختبارات، ومتابعة الطلاب لا تفتح."},
-            {"👥 أسماء الطلاب","استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ."},
+            {"📅 أسابيع الدراسة","من الإعدادات اختر التقويم السعودي أو المصري ليُجلب من الإنترنت من الجهة الرسمية التعليمية ويُحدَّث تلقائيًا. قبل نجاح التحديث تكون أيام وأسابيع الدراسة المحسوبة 0 ولا تُحتسب إجازات ولا أيام اختبارات، وتبويبات الطلاب لا تفتح."},
+            {"👥 أسماء الطلاب من الإعدادات","أسماء الطلاب والفصول تُضاف من الإعدادات فقط: استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ، وتظهر في تبويبات الحضور والانضباط والاختبارات."},
             {"✓× الحضور والغياب","اختر الفصل الدراسي والأسبوع واليوم، واضغط ✓/× أو اسحب البطاقة. من إشعار الحصة اضغط «سجّل حضور الفصل» ليفتح الفصل واليوم جاهزين."},
             {"⭐ انضباط الصف","سلوك ومشاركة وواجب أسبوعيًا من ٥ مع ملاحظة مكتوبة عن كل طالب تظهر في التقارير."},
             {"📝 الاختبارات","كويزان من ٢٠ ونهائي من ٤٠ لكل ميدتيرم. جرّب «إدخال سريع للدرجات» بكيبورد أرقام كبير وزر التالي."},
-            {"📋 التقارير","كل قسم له تقريره المنفصل لكل فصل دراسي، وتقرير الطالب بالاسم شامل. المعاينة على الشاشة أولًا، والحفظ كصورة عند طلبك فقط."},
+            {"📋 التقارير","تبويب منفصل للحضور والغياب، وتبويب منفصل لتقارير الانضباط وملاحظات المعلم، وتبويب منفصل لاختبارات الطلاب. تقرير الطالب يجمع حضوره وغيابه وانضباطه وملاحظات المعلم ودرجاته، ولكل تبويب تقرير فصل كامل. المعاينة أولًا، والحفظ أو المشاركة عند طلبك."},
             {"🏖 العطل والإجازات","حدث عطلة مطولة أو إجازة قومية ينزل في الإعدادات ويتفعّل في الحضور تلقائيًا."},
             {"🔔 التنبيه والجرس","تنبيه هادئ قبل الحصة بـ٥ دقائق، وجرس مدرسي عند بداية ونهاية حصصك، وتنبيه إشراف قبل ١٠ دقائق."},
             {"🎨 ألوان الحالة","أخضر = حاضر/ممتاز، أصفر = تنبيه/متوسط، أحمر = غائب/ضعيف — في كل الشاشات والتقارير."},
@@ -5679,14 +5712,25 @@ void importStudentNamesExcel(Uri uri){
         return b;
     }
     /** تقرير شامل لطالب واحد: حضور ٢٨ أسبوعًا + أسبوعي من ٥ + كويز/نهائي ومتوسطات */
+    /** تقرير الطالب الشامل: الفصلان معًا — حضور وغياب + انضباط وملاحظات المعلم + درجات الاختبارات */
     List<String[]> studentFullReportLines(String name){
+        List<String[]> all=new ArrayList<>();
+        all.add(new String[]{tr("📋 تقرير شامل عن الطالب — ")+name,"2"});
+        all.add(new String[]{tr("الفصل: ")+stuClass+"  •  "+tr("التاريخ: ")+shortDate(stuDate)
+            +"  •  "+tr("يشمل الفصلين الدراسيين: الحضور والغياب، وتقارير الانضباط وملاحظات المعلم، ودرجات الاختبارات"),"0"});
+        for(int t=1;t<=2;t++){
+            all.add(new String[]{termLabel(t),"2"});
+            all.addAll(studentTermReportLines(name,t));
+        }
+        return all;
+    }
+    List<String[]> studentTermReportLines(String name,int term){
         List<String[]> lines=new ArrayList<>();
-        lines.add(new String[]{tr("تقرير شامل — ")+name+" — "+termLabel(stuTerm),"2"});
         lines.add(new String[]{tr("الفصل: ")+stuClass+"  •  "+tr("التاريخ: ")+shortDate(stuDate)
             +"  •  "+tr("بداية العام الدراسي: ")+shortDate(Store.schoolYearStart(this)),"0"});
         // الحضور والغياب حسب أيام وأسابيع التقويم السنوي الميلادي
-        lines.add(new String[]{tr("✓× الحضور والغياب — ")+termLabel(stuTerm),"1"});
-        java.util.TreeMap<String,Integer> byDay=attendanceByDay(name,stuTerm);
+        lines.add(new String[]{tr("✓× الحضور والغياب — ")+termLabel(term),"1"});
+        java.util.TreeMap<String,Integer> byDay=attendanceByDay(name,term);
         int present=0,absent=0;
         for(java.util.Map.Entry<String,Integer> e:byDay.entrySet()){
             if(Store.isHoliday(this,e.getKey()))continue;
@@ -5696,7 +5740,7 @@ void importStudentNamesExcel(Uri uri){
             +(recorded>0?"  •  "+tr("نسبة الحضور: ")+String.format(Locale.US,"%.1f%%",100.0*present/recorded):""),"0"});
         String absDates=absentDatesText(name,byDay);
         if(!absDates.isEmpty())addReportNote(lines,tr("أيام الغياب في الفصل: "),absDates);
-        for(int wk:termWeeks(stuTerm)){
+        for(int wk:termWeeks(term)){
             StringBuilder sb=new StringBuilder();boolean any=false;
             for(int d=0;d<5;d++){
                 String date=Store.weekDayDate(this,wk,d);
@@ -5709,13 +5753,13 @@ void importStudentNamesExcel(Uri uri){
         }
         if(recorded==0)lines.add(new String[]{tr("لا حضور مسجل بعد"),"0"});
         // السلوك والمشاركة والواجب أسبوعيًا من ٥
-        lines.add(new String[]{tr("⭐ تقرير انضباط الصف — ")+termLabel(stuTerm),"1"});
+        lines.add(new String[]{tr("⭐ تقرير انضباط الصف — ")+termLabel(term),"1"});
         int tw=Store.totalWeeks(this);int[][] wkScores=new int[tw+1][];boolean[] wkHas=new boolean[tw+1];
         org.json.JSONArray wg=Store.jsonArray(this,"weeklyGrades");
         for(int i=0;i<wg.length();i++){org.json.JSONObject o=wg.optJSONObject(i);
             if(o==null||!o.optString("class").equals(stuClass))continue;
             int wk=o.optInt("week",0);if(wk<1||wk>Store.totalWeeks(this))continue;
-            if(Store.weekInfo(this,wk).term!=stuTerm)continue;
+            if(Store.weekInfo(this,wk).term!=term)continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             if(st==null)continue;
@@ -5738,14 +5782,14 @@ void importStudentNamesExcel(Uri uri){
                     +"  |  "+tr("المجموع ")+(wkScores[wk][0]+wkScores[wk][1]+wkScores[wk][2])+"/15","0"});
             }
         }
-        java.util.TreeMap<Integer,String> wnotes=weeklyNotesAll(name);
+        java.util.TreeMap<Integer,String> wnotes=weeklyNotesAll(name,term);
         for(java.util.Map.Entry<Integer,String> en:wnotes.entrySet())
             addReportNote(lines,"      "+tr("📝 ملاحظة الأسبوع ")+en.getKey()+" ("+shortDate(Store.weekDayDate(this,en.getKey(),0))+" – "+shortDate(Store.weekDayDate(this,en.getKey(),4))+"): ",en.getValue());
         String note=recStr(studentRecord(false),"behaviorNotes",name);
         if(!note.isEmpty())addReportNote(lines,"      "+tr("ملاحظة السلوك: "),note);
         // الكويز والاختبار النهائي
         lines.add(new String[]{tr("📝 درجات الكويز والاختبار النهائي"),"1"});
-        for(int t=stuTerm;t<=stuTerm;t++){
+        for(int t=term;t<=term;t++){
             lines.add(new String[]{termLabel(t)
                 +" — "+tr("متوسط الفصل ")+examAvgText(name,t),"1"});
             for(int m=1;m<=2;m++){
@@ -5773,11 +5817,11 @@ void importStudentNamesExcel(Uri uri){
         List<String[]> lines=studentFullReportLines(name);
         StringBuilder sb=new StringBuilder();
         for(String[] l:lines)sb.append(l[0]).append("\n");
-        imagePreviewDialog("📋 تقرير شامل — "+name+" — "+termLabel(stuTerm),reportBitmap(lines,1500),
-            "student-report-term"+stuTerm+"-"+stuClass+"-"+name,"مشاركة تقرير الطالب",sb.toString(),
+        imagePreviewDialog("📋 تقرير شامل عن الطالب — "+name,reportBitmap(lines,1500),
+            "student-full-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب",sb.toString(),
             "📄 تصدير التقرير PDF (A4)",
-            ()->exportLinesPdfA4(lines,tr("تقرير شامل — ")+name+" — "+termLabel(stuTerm)+" — "+stuClass,
-                "student-report-term"+stuTerm+"-"+stuClass+"-"+name,"مشاركة تقرير الطالب PDF"));
+            ()->exportLinesPdfA4(lines,tr("تقرير شامل عن الطالب — ")+name+" — "+stuClass,
+                "student-full-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب PDF"));
     }
 
     /** عدد مرات غياب طالب في أسبوع حضور محدد (عبر كل المواد المسجلة ذلك الأسبوع) */
@@ -5873,9 +5917,9 @@ void importStudentNamesExcel(Uri uri){
 
     // ===== تقارير منفصلة لكل قسم: حضور فقط / سلوك ومشاركة وواجب فقط / اختبارات فقط =====
     String sectionReportTitle(int section){
-        return section==0?"📋 تقرير الحضور والغياب"
-            :section==1?"📋 تقرير انضباط الصف"
-            :"📋 تقرير اختبارات الطلاب";
+        return section==0?"📋 تقرير الحضور والغياب الأسبوعي — فصل كامل"
+            :section==1?"📋 تقرير انضباط الصف — فصل كامل"
+            :"📋 تقرير درجات اختبارات الفصل كاملًا";
     }
     String sectionReportBase(int section){
         return (section==0?"attendance-report-":section==1?"class-discipline-report-":"exams-report-")
