@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 7.4.0","Schedule — version 7.4.0"},
+        {"Schedule — إصدار 7.5.0","Schedule — version 7.5.0"},
         {"الحضور والغياب","Attendance"},
         {"تقارير الانضباط","Discipline Reports"},
         {"اختبارات الطلاب","Student Exams"},
@@ -1087,6 +1087,26 @@ public class Lang {
         {"حُفظت الملاحظة","Note saved"},
         {"ملاحظة أسبوعية","Weekly note"},
         {"‹","›"},
+        {"المزيد من الإجراءات","More actions"},
+        {"⋯ المزيد من الإجراءات","⋯ More actions"},
+        {"إجراء سريع","Quick action"},
+        {"📤 تصدير أسماء الطلاب","📤 Export student names"},
+        {"التصدير للفصل المختار أو كل الفصول بصيغة Excel أو CSV أو نص، حفظًا في Download/schedule أو مشاركة.","Export the selected class or all classes as Excel, CSV or text — save to Download/schedule or share."},
+        {"لا فصول بعد — أضف فصلًا وأسماء الطلاب أولًا","No classes yet — add a class and student names first"},
+        {"اختر النطاق والصيغة، ثم احفظ في Download/schedule أو شارك الملف. ملف Excel بورقة لكل فصل ويمكن إعادة استيراده في البرنامج.","Choose the scope and format, then save to Download/schedule or share the file. The Excel file has one sheet per class and can be re-imported into the app."},
+        {"النطاق","Scope"},
+        {"الفصل المختار: ","Selected class: "},
+        {"كل الفصول (","All classes ("},
+        {"الصيغة","Format"},
+        {"📝 نص","📝 Text"},
+        {"💾 حفظ في Download/schedule","💾 Save to Download/schedule"},
+        {"📤 مشاركة الملف","📤 Share the file"},
+        {"لا أسماء طلاب لتصديرها في النطاق المختار","No student names to export in the selected scope"},
+        {"مشاركة أسماء الطلاب","Share student names"},
+        {"تعذّر تصدير أسماء الطلاب","Could not export student names"},
+        {"اضغط بطاقة الطالب لفتح السلوك والمشاركة والواجب وملاحظة المعلم. الإجراءات السريعة في الشريط السفلي.","Tap a student card to open behavior, participation, homework and the teacher note. Quick actions are in the bottom bar."},
+        {"اضغط بطاقة الطالب لإدخال درجاته، أو استخدم «إدخال سريع» في الشريط السفلي لإدخال درجات الفصل بالتسلسل.","Tap a student card to enter grades, or use Quick entry in the bottom bar to enter the whole class in sequence."},
+        {"أسماء الطلاب والفصول تُضاف من الإعدادات فقط: استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ، وتظهر في تبويبات الحضور والانضباط والاختبارات. ومن الإعدادات أيضًا تصدّر الأسماء لفصل أو كل الفصول Excel أو CSV أو نصًا.","Student names and classes are added in Settings only: import from camera, gallery, PDF or Excel (one sheet per class) or type them, with an editable preview before saving; they appear in the Attendance, Discipline and Exams tabs. From Settings you can also export names for one class or all classes as Excel, CSV or text."},
     };
     static List<String[]> sorted;
     public static String tr(String s){

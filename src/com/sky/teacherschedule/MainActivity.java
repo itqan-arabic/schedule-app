@@ -795,54 +795,74 @@ public class MainActivity extends Activity {
         if(stuActionBar!=null){stuActionBar.setVisibility(View.GONE);stuActionBar.removeAllViews();}
         stuStickyText=null;
     }
-    /** شريط إجراءات عائم أسفل متابعة الطلاب: كبسولة متدرجة، أيقونة داخل دائرة ملوّنة واسم واضح تحتها */
+    /** شريط سفلي مبسّط: إجراءان أساسيان كبيران فقط + «المزيد» لبقية الإجراءات في قائمة كبيرة */
     void setStuActionBar(String label,Button[] btns){
         if(stuActionBar==null)return;
         stuActionBar.removeAllViews();
         LinearLayout dock=col();dock.setLayoutDirection(dir());
         GradientDrawable dockBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            dark?new int[]{Color.rgb(8,47,40),Color.rgb(15,35,66),Color.rgb(42,22,74)}
-                :new int[]{Color.rgb(236,253,245),Color.WHITE,Color.rgb(238,242,255)});
-        dockBg.setCornerRadius(dp(28));dockBg.setStroke(dp(1),dark?Color.rgb(45,90,90):C_LINE);
-        dock.setBackground(dockBg);dock.setElevation(dp(14));
-        dock.setPadding(dp(14),dp(9),dp(14),dp(10));
-        LinearLayout head=rowL();
-        TextView dot=tvRaw("●",11,accentText(GREEN),true);
-        head.addView(dot);
+            dark?new int[]{Color.rgb(10,38,34),Color.rgb(17,32,58)}
+                :new int[]{Color.rgb(236,253,245),Color.rgb(239,246,255)});
+        dockBg.setCornerRadius(dp(24));dockBg.setStroke(dp(1),dark?Color.rgb(45,90,90):C_LINE);
+        dock.setBackground(dockBg);dock.setElevation(dp(16));
+        dock.setPadding(dp(12),dp(7),dp(12),dp(9));
+        LinearLayout head=rowL();head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(tvRaw("●",10,accentText(GREEN),true));
         stuStickyText=tvRaw(label,13,C_TEXT,true);
         stuStickyText.setSingleLine(true);
         stuStickyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         stuStickyText.setPaddingRelative(dp(6),0,0,0);
         head.addView(stuStickyText,new LinearLayout.LayoutParams(0,-2,1));
+        head.addView(tvRaw(tr("إجراء سريع"),11,C_MUTED,true));
         dock.addView(head);
-        LinearLayout row=rowL();row.setPadding(0,dp(4),0,0);
-        for(Button b:btns){
+        LinearLayout row=rowL();row.setPadding(0,dp(6),0,0);row.setGravity(Gravity.CENTER_VERTICAL);
+        int shown=Math.min(2,btns.length);
+        for(int i=0;i<shown;i++){
+            Button b=btns[i];
             String txt=b.getText()==null?"":b.getText().toString().trim();
-            String icon=txt,lab=txt;
-            int sp=txt.indexOf(' ');
-            if(sp>0&&sp<=3){icon=txt.substring(0,sp);lab=txt.substring(sp+1).trim();}
             int col=b.getTag() instanceof Integer?(Integer)b.getTag():GREEN;
-            LinearLayout tile=col();tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(2),dp(6),dp(2),dp(5));
-            tile.setBackground(roundStroke(dark?Color.argb(46,255,255,255):Color.argb(20,Color.red(col),Color.green(col),Color.blue(col)),20,
-                dark?Color.argb(70,255,255,255):Color.argb(90,Color.red(col),Color.green(col),Color.blue(col))));
-            tile.setContentDescription(txt);
-            TextView ic=tvRaw(icon,17,Color.WHITE,true);ic.setGravity(Gravity.CENTER);
-            ic.setBackground(gradR(darken(col,0.05f),darken(col,0.42f),18));ic.setElevation(dp(4));
-            tile.addView(ic,new LinearLayout.LayoutParams(dp(44),dp(38)));
-            TextView lb=tvRaw(lab,12,C_TEXT,true);lb.setGravity(Gravity.CENTER);
-            lb.setSingleLine(false);lb.setPadding(0,dp(4),0,0);
-            tile.addView(lb);
-            tile.setOnClickListener(v->{v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90)
-                .withEndAction(()->v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start();
-                b.performClick();});
-            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);
-            tp.setMargins(dp(4),dp(2),dp(4),dp(2));tile.setLayoutParams(tp);
-            row.addView(tile);
+            Button nb=i==0?primaryBtn(txt,col):ghostBtn(txt,col);
+            nb.setSingleLine(false);nb.setEllipsize(null);nb.setTextSize(15*fontScale);
+            nb.setContentDescription(txt);
+            nb.setOnClickListener(v->{haptic(v);b.performClick();});
+            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(62),i==0?1.55f:1.15f);
+            tp.setMargins(dp(4),dp(2),dp(4),dp(2));nb.setLayoutParams(tp);
+            row.addView(nb);
+        }
+        if(btns.length>shown){
+            Button more=ghostBtn("⋯\n"+tr("المزيد"),PURPLE);
+            more.setSingleLine(false);more.setTextSize(13*fontScale);more.setLineSpacing(0,0.95f);
+            more.setContentDescription(tr("المزيد من الإجراءات"));
+            more.setOnClickListener(v->{haptic(v);stuMoreDialog(label,btns,shown);});
+            LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(74),dp(62));
+            mp.setMargins(dp(4),dp(2),dp(4),dp(2));more.setLayoutParams(mp);
+            row.addView(more);
         }
         dock.addView(row);
         stuActionBar.addView(dock);
         stuActionBar.setVisibility(View.VISIBLE);
+    }
+    /** قائمة «المزيد»: إجراءات ثانوية كبيرة وواضحة بدل ازدحام الشريط السفلي */
+    void stuMoreDialog(String label,Button[] btns,int from){
+        LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(6),dp(4),dp(6),dp(4));
+        box.addView(tvRaw(label,14,C_MUTED,true));
+        AlertDialog[] holder=new AlertDialog[1];
+        for(int i=from;i<btns.length;i++){
+            Button src=btns[i];
+            String txt=src.getText()==null?"":src.getText().toString().trim();
+            int col=src.getTag() instanceof Integer?(Integer)src.getTag():TEAL;
+            Button b=ghostBtn(txt,col);
+            b.setSingleLine(false);b.setEllipsize(null);b.setTextSize(16*fontScale);
+            b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            b.setPadding(dp(18),dp(8),dp(18),dp(8));
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(64));
+            bp.setMargins(dp(2),dp(6),dp(2),dp(6));b.setLayoutParams(bp);
+            b.setOnClickListener(v->{haptic(v);if(holder[0]!=null)holder[0].dismiss();src.performClick();});
+            box.addView(b);
+        }
+        holder[0]=dlgBuilder().setTitle(tr("⋯ المزيد من الإجراءات")).setView(box)
+            .setNegativeButton(tr("إغلاق"),null).create();
+        holder[0].show();
     }
     Button stuBarBtn(String label,int color,Runnable go){
         Button b=ghostBtn(label,color);b.setTag(color);
@@ -1481,6 +1501,12 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams bbp=new LinearLayout.LayoutParams(0,dp(54),1);
             bbp.setMargins(dp(4),dp(6),dp(4),dp(6));bb.setLayoutParams(bbp);}
         br.addView(manage);br.addView(imp);br.addView(addOne);c.addView(br);
+        Button exp=ghostBtn("📤 تصدير أسماء الطلاب",TEAL);
+        exp.setSingleLine(false);exp.setEllipsize(null);exp.setTextSize(14*fontScale);
+        exp.setLayoutParams(fullW(56));
+        exp.setOnClickListener(v->{haptic(v);exportStudentNamesDialog();});
+        c.addView(exp);
+        c.addView(tv("التصدير للفصل المختار أو كل الفصول بصيغة Excel أو CSV أو نص، حفظًا في Download/schedule أو مشاركة.",12,C_MUTED,false));
         return c;
     }
     void showMore(){
@@ -1505,7 +1531,7 @@ public class MainActivity extends Activity {
             "من أنا أنا مين اسمي المعلم حسابي حصصي تنبيهاتي who am i my name teacher profile account");
         gProfile.addView(myTeacherCard());
         LinearLayout gNames=settingsGroup(body,"👥 أسماء الطلاب والفصول",
-            "أسماء طلاب فصل فصول استيراد إضافة قائمة student names classes roster import add list");
+            "أسماء طلاب فصل فصول استيراد تصدير إضافة قائمة excel csv student names classes roster import export add list");
         gNames.addView(studentNamesSettingsCard());
         LinearLayout gAlerts=settingsGroup(body,"🔔 التنبيهات والجرس",
             "تنبيه حصة جرس مدرسة صوت رنين منبه دقيق alerts bell sound ring exact alarm notification");
@@ -4330,9 +4356,9 @@ public class MainActivity extends Activity {
         LinearLayout hero=col();
         hero.setBackground(grad(section==0?Color.rgb(6,78,59):section==1?Color.rgb(76,29,149):Color.rgb(30,64,175),
             section==0?GREEN:section==1?PURPLE:BLUE));
-        hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
+        hero.setElevation(dp(6));hero.setPadding(dp(18),dp(14),dp(18),dp(14));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
-        hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
+        hp.setMargins(0,dp(8),0,dp(10));hero.setLayoutParams(hp);
         hero.addView(tv(section==0?"✓× الحضور والغياب":section==1?"⭐ تقارير الانضباط":"📝 اختبارات الطلاب",24,Color.WHITE,true));
         hero.addView(tv(section==0?"سجّل حضور طلاب الفصل وغيابهم، واطلب تقرير الحضور والغياب الأسبوعي لفصل كامل"
             :section==1?"السلوك والمشاركة والواجب أسبوعيًا من ٥ مع ملاحظات المعلم، وتقرير انضباط فصل كامل"
@@ -4343,12 +4369,6 @@ public class MainActivity extends Activity {
         LinearLayout r=rowL();
         r.addView(tv("الفصل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}));
-        Button newCls=ghostBtn("＋ فصل جديد",GREEN);
-        newCls.setSingleLine(false);newCls.setEllipsize(null);
-        {LinearLayout.LayoutParams ncp=new LinearLayout.LayoutParams(0,dp(52),0.85f);
-         ncp.setMargins(dp(4),dp(6),dp(4),dp(6));newCls.setLayoutParams(ncp);}
-        newCls.setOnClickListener(v->newClassDialog());
-        r.addView(newCls);c.addView(r);
         LinearLayout r2=rowL();
         Button dateB=ghostBtn("",TEAL);
         {Calendar dc=Store.parseDate(stuDate);
@@ -4372,7 +4392,7 @@ public class MainActivity extends Activity {
             public void afterTextChanged(Editable e){stuSubject=e.toString().trim();}
             public void beforeTextChanged(CharSequence s,int a,int b,int cc){}
             public void onTextChanged(CharSequence s,int a,int b,int cc){}});
-        r2.addView(dateB);r2.addView(subj);c.addView(r2);
+        r2.addView(dateB);r2.addView(subj);if(section==0)c.addView(r2);
         body.addView(c);
         List<String> students=stuClass.isEmpty()?new ArrayList<>():Store.students(this,stuClass);
         if(stuClass.isEmpty()||stuClass.equals("—")||students.isEmpty()){
@@ -4441,22 +4461,8 @@ public class MainActivity extends Activity {
         sum.addView(dayRow);
         {String holToday=Store.holidayNameOn(this,stuDate);
          if(!holToday.isEmpty())sum.addView(tvRaw("🏖 "+tr("هذا اليوم إجازة: ")+holToday+" — "+tr("لا يُحتسب حضورًا أو غيابًا"),13,accentText(ORANGE),true));}
-        // إجراءات سريعة
-        LinearLayout qa1=rowL();
-        Button allPresent=primaryBtn("✓ الكل حاضر",GREEN);
-        allPresent.setOnClickListener(v->{haptic(v);bulkStu("marks",0,false,"الكل حاضر");});
-        Button absentOnly=ghostBtn(stuAbsentOnly?"الكل":"× الغائبون فقط",RED);
-        absentOnly.setOnClickListener(v->{haptic(v);stuAbsentOnly=!stuAbsentOnly;
-            absentOnly.setText(tr(stuAbsentOnly?"الكل":"× الغائبون فقط"));applyStuFilterSort();});
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
-        stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);
-        stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();});
-        for(Button b:new Button[]{allPresent,absentOnly,stuUndoBtn}){b.setSingleLine(false);b.setEllipsize(null);
-            b.setTextSize(13*fontScale);b.setMinHeight(dp(54));
-            LinearLayout.LayoutParams qap=new LinearLayout.LayoutParams(0,dp(54),1);
-            qap.setMargins(dp(4),dp(6),dp(4),dp(6));b.setLayoutParams(qap);}
-        qa1.addView(allPresent);qa1.addView(absentOnly);qa1.addView(stuUndoBtn);sum.addView(qa1);
         LinearLayout qa3=rowL();
         EditText search=input("🔍 بحث عن طالب");search.setText(stuSearch);stuSearchInput=search;
         search.setMinHeight(dp(52));
@@ -4480,7 +4486,6 @@ public class MainActivity extends Activity {
         qa3.addView(search);qa3.addView(sortSp);sum.addView(qa3);
         stuBarsBox=col(); // تُملأ في refreshStudentSummary (حاضر/غائب/غير مسجل)
         sum.addView(stuBarsBox);
-        sum.addView(reportRow(0));
         body.addView(sum);
         // الأقسام الثقيلة (تنبيه الغياب المتكرر + الإحصائيات) تُبنى بعد أول إطار حتى يفتح التبويب فورًا
         LinearLayout bannerBox=col();body.addView(bannerBox);
@@ -4498,7 +4503,8 @@ public class MainActivity extends Activity {
             stuBarBtn("✓ الكل حاضر",GREEN,()->bulkStu("marks",0,false,"الكل حاضر")),
             barAbsent,
             stuBarBtn("📋 التقرير",PURPLE,()->sectionReportDialog(0)),
-            stuBarBtn("🔍 بحث",TEAL,()->focusStuSearch())});
+            stuBarBtn("🔍 بحث",TEAL,()->focusStuSearch()),
+            stuBarBtn("↩ تراجع",PURPLE,()->undoLastStu())});
         stuCardsBox=col();body.addView(stuCardsBox);
         refreshStudentSummary();
         buildStuCardsChunked(students.size(),i->{
@@ -4817,17 +4823,9 @@ public class MainActivity extends Activity {
         LinearLayout head=card();
         head.addView(tv("⭐ تقرير انضباط الصف — درجات الأسبوع من ٥: السلوك والمشاركة والواجب",17,C_TEXT,true));
         head.addView(weekSelector(false,PURPLE));
-        Button all5=ghostBtn("⭐ الكل ٥/٥ هذا الأسبوع",PURPLE);
-        all5.setLayoutParams(fullW(48));
-        all5.setOnClickListener(v->{haptic(v);bulkWeeklyAll5(students);});
-        head.addView(all5);
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
-        stuUndoBtn.setLayoutParams(fullW(46));
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
-        stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);
-        stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();showTabInPlace();});
-        head.addView(stuUndoBtn);
-        head.addView(reportRow(1));
+        head.addView(tv("اضغط بطاقة الطالب لفتح السلوك والمشاركة والواجب وملاحظة المعلم. الإجراءات السريعة في الشريط السفلي.",12,C_MUTED,false));
         EditText wkSearch=input("🔍 بحث عن طالب");head.addView(wkSearch);stuSearchInput=wkSearch;
         setStuActionBar(stuClass+"  •  "+tr("⭐ تقرير انضباط الصف"),new Button[]{
             stuBarBtn("⭐ الكل ٥/٥",PURPLE,()->bulkWeeklyAll5(students)),
@@ -4927,16 +4925,8 @@ public class MainActivity extends Activity {
         org.json.JSONObject rec=examRecord(stuTerm,stuMidterm,false);
         head.addView(tv("درجة كل كويز من ٢٠، ودرجة الاختبار النهائي من ٤٠",14,accentText(TEAL),true));
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
-        stuUndoBtn.setLayoutParams(fullW(46));
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
-        stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);
-        stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();showTabInPlace();});
-        head.addView(stuUndoBtn);
-        Button quickG=primaryBtn("⌨️ إدخال سريع للدرجات — كيبورد أرقام كبير",BLUE);
-        quickG.setLayoutParams(fullW(54));quickG.setSingleLine(false);
-        quickG.setOnClickListener(v->{haptic(v);quickGradeDialog(students);});
-        head.addView(quickG);
-        head.addView(reportRow(2));
+        head.addView(tv("اضغط بطاقة الطالب لإدخال درجاته، أو استخدم «إدخال سريع» في الشريط السفلي لإدخال درجات الفصل بالتسلسل.",12,C_MUTED,false));
         EditText exSearch=input("🔍 بحث عن طالب");head.addView(exSearch);stuSearchInput=exSearch;
         setStuActionBar(stuClass+"  •  "+tr("📝 درجات الاختبارات"),new Button[]{
             stuBarBtn("⌨️ إدخال سريع",BLUE,()->quickGradeDialog(students)),
@@ -5683,7 +5673,7 @@ void importStudentNamesExcel(Uri uri){
             {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم. اضغطه للذهاب لتبويب الحضور والغياب."},
             {"🙋 من أنا؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
             {"📅 أسابيع الدراسة","من الإعدادات اختر التقويم السعودي أو المصري ليُجلب من الإنترنت من الجهة الرسمية التعليمية ويُحدَّث تلقائيًا. قبل نجاح التحديث تكون أيام وأسابيع الدراسة المحسوبة 0 ولا تُحتسب إجازات ولا أيام اختبارات، وتبويبات الطلاب لا تفتح."},
-            {"👥 أسماء الطلاب من الإعدادات","أسماء الطلاب والفصول تُضاف من الإعدادات فقط: استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ، وتظهر في تبويبات الحضور والانضباط والاختبارات."},
+            {"👥 أسماء الطلاب من الإعدادات","أسماء الطلاب والفصول تُضاف من الإعدادات فقط: استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ، وتظهر في تبويبات الحضور والانضباط والاختبارات. ومن الإعدادات أيضًا تصدّر الأسماء لفصل أو كل الفصول Excel أو CSV أو نصًا."},
             {"✓× الحضور والغياب","اختر الفصل الدراسي والأسبوع واليوم، واضغط ✓/× أو اسحب البطاقة. من إشعار الحصة اضغط «سجّل حضور الفصل» ليفتح الفصل واليوم جاهزين."},
             {"⭐ انضباط الصف","سلوك ومشاركة وواجب أسبوعيًا من ٥ مع ملاحظة مكتوبة عن كل طالب تظهر في التقارير."},
             {"📝 الاختبارات","كويزان من ٢٠ ونهائي من ٤٠ لكل ميدتيرم. جرّب «إدخال سريع للدرجات» بكيبورد أرقام كبير وزر التالي."},
@@ -6240,7 +6230,140 @@ void importStudentNamesExcel(Uri uri){
             tr(sectionReportTitle(section))+" — "+termLabel(stuTerm)+" — "+stuClass,
             sectionReportBase(section),"مشاركة تقرير الطلاب PDF");
     }
-    void shareDownload(String name,String mime,byte[] data,String chooser){
+
+    /** تصدير أسماء الطلاب: فصل مختار/كل الفصول × Excel/CSV/نص × حفظ/مشاركة */
+    void exportStudentNamesDialog(){
+        List<String> all=classesList();
+        if(all.isEmpty()){Toast.makeText(this,tr("لا فصول بعد — أضف فصلًا وأسماء الطلاب أولًا"),Toast.LENGTH_LONG).show();return;}
+        final boolean[] allClasses={false};final int[] fmt={0}; // 0 xlsx 1 csv 2 txt
+        LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(6),dp(4),dp(6),dp(4));
+        box.addView(tv("اختر النطاق والصيغة، ثم احفظ في Download/schedule أو شارك الملف. ملف Excel بورقة لكل فصل ويمكن إعادة استيراده في البرنامج.",13,C_MUTED,false));
+        box.addView(tv("النطاق",15,C_TEXT,true));
+        LinearLayout scopeRow=rowL();Button[] scopeBtns=new Button[2];
+        String[] scopeLabels={"الفصل المختار: "+stuClass,"كل الفصول ("+all.size()+")"};
+        for(int i=0;i<2;i++){final int ii=i;scopeBtns[i]=ghostBtn(scopeLabels[i],TEAL);
+            scopeBtns[i].setSingleLine(false);scopeBtns[i].setTextSize(13*fontScale);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);
+            lp.setMargins(dp(4),dp(5),dp(4),dp(5));scopeBtns[i].setLayoutParams(lp);
+            scopeBtns[i].setOnClickListener(v->{haptic(v);allClasses[0]=ii==1;
+                for(int j=0;j<2;j++)scopeBtns[j].setAlpha(j==ii?1f:0.45f);});
+            scopeRow.addView(scopeBtns[i]);}
+        scopeBtns[1].setAlpha(0.45f);box.addView(scopeRow);
+        box.addView(tv("الصيغة",15,C_TEXT,true));
+        LinearLayout fmtRow=rowL();Button[] fmtBtns=new Button[3];
+        String[] fmtLabels={"📊 Excel","CSV","📝 نص"};
+        for(int i=0;i<3;i++){final int ii=i;fmtBtns[i]=ghostBtn(fmtLabels[i],PURPLE);
+            fmtBtns[i].setSingleLine(false);fmtBtns[i].setTextSize(14*fontScale);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);
+            lp.setMargins(dp(4),dp(5),dp(4),dp(5));fmtBtns[i].setLayoutParams(lp);
+            fmtBtns[i].setOnClickListener(v->{haptic(v);fmt[0]=ii;
+                for(int j=0;j<3;j++)fmtBtns[j].setAlpha(j==ii?1f:0.45f);});
+            fmtRow.addView(fmtBtns[i]);}
+        fmtBtns[1].setAlpha(0.45f);fmtBtns[2].setAlpha(0.45f);box.addView(fmtRow);
+        AlertDialog[] holder=new AlertDialog[1];
+        Button save=primaryBtn("💾 حفظ في Download/schedule",GREEN);
+        save.setLayoutParams(fullW(56));save.setSingleLine(false);
+        save.setOnClickListener(v->{haptic(v);if(holder[0]!=null)holder[0].dismiss();
+            doExportStudentNames(allClasses[0],fmt[0],false);});
+        box.addView(save);
+        Button share=ghostBtn("📤 مشاركة الملف",BLUE);
+        share.setLayoutParams(fullW(56));share.setSingleLine(false);
+        share.setOnClickListener(v->{haptic(v);if(holder[0]!=null)holder[0].dismiss();
+            doExportStudentNames(allClasses[0],fmt[0],true);});
+        box.addView(share);
+        holder[0]=dlgBuilder().setTitle(tr("📤 تصدير أسماء الطلاب")).setView(box)
+            .setNegativeButton(tr("إغلاق"),null).create();
+        holder[0].show();
+    }
+    void doExportStudentNames(boolean allClasses,int fmt,boolean share){
+        try{
+            List<String> classes=new ArrayList<>();
+            if(allClasses)classes.addAll(classesList());else classes.add(stuClass);
+            int total=0;for(String c:classes)total+=Store.students(this,c).size();
+            if(total==0){Toast.makeText(this,tr("لا أسماء طلاب لتصديرها في النطاق المختار"),Toast.LENGTH_LONG).show();return;}
+            String stamp=new java.text.SimpleDateFormat("yyyyMMdd-HHmm",Locale.US).format(new java.util.Date());
+            String base="student-names-"+(allClasses?"all-classes":safeFileName(stuClass))+"-"+stamp;
+            byte[] data;String name,mime;
+            if(fmt==0){data=studentNamesXlsx(classes);name=base+".xlsx";
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";}
+            else if(fmt==1){StringBuilder sb=new StringBuilder("\uFEFF");
+                sb.append(tr("الفصل")).append(',').append(tr("م")).append(',').append(tr("اسم الطالب")).append('\n');
+                for(String c:classes){List<String> ns=Store.students(this,c);
+                    for(int i=0;i<ns.size();i++)sb.append(csvCell(c)).append(',').append(i+1).append(',').append(csvCell(ns.get(i))).append('\n');}
+                data=sb.toString().getBytes("UTF-8");name=base+".csv";mime="text/csv";}
+            else{StringBuilder sb=new StringBuilder();
+                for(String c:classes){List<String> ns=Store.students(this,c);
+                    sb.append(tr("الفصل: ")).append(c).append(" (").append(ns.size()).append(")\n");
+                    for(int i=0;i<ns.size();i++)sb.append(i+1).append(". ").append(ns.get(i)).append('\n');
+                    sb.append('\n');}
+                data=sb.toString().getBytes("UTF-8");name=base+".txt";mime="text/plain";}
+            if(share)shareDownload(name,mime,data,"مشاركة أسماء الطلاب");
+            else saveDownloadOnly(name,mime,data);
+        }catch(Exception e){
+            Toast.makeText(this,tr("تعذّر تصدير أسماء الطلاب"),Toast.LENGTH_LONG).show();}
+    }
+    String csvCell(String v){return "\""+(v==null?"":v.replace("\"","\"\""))+"\"";}
+    String xmlEsc(String v){return v==null?"":v.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;");}
+    /** Excel حقيقي xlsx بورقة لكل فصل (اسم الورقة=الفصل) قابل لإعادة الاستيراد */
+    byte[] studentNamesXlsx(List<String> classes)throws Exception{
+        java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream();
+        java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(bos);
+        List<String> sheetNames=new ArrayList<>();
+        for(String c:classes){String sn=c.replaceAll("[\\\\/\\?\\*\\[\\]:]"," ").trim();
+            if(sn.isEmpty())sn="Class";if(sn.length()>31)sn=sn.substring(0,31);
+            String base=sn;int k=2;while(sheetNames.contains(sn)){String suf=" "+k++;
+                sn=base.substring(0,Math.min(base.length(),31-suf.length()))+suf;}
+            sheetNames.add(sn);}
+        StringBuilder ct=new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            +"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+            +"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+            +"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+            +"<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>");
+        for(int i=0;i<classes.size();i++)ct.append("<Override PartName=\"/xl/worksheets/sheet").append(i+1)
+            .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        ct.append("</Types>");
+        zipEntry(zip,"[Content_Types].xml",ct.toString());
+        zipEntry(zip,"_rels/.rels","<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            +"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+            +"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");
+        StringBuilder wb=new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            +"<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+            +"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>");
+        StringBuilder rels=new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            +"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+        for(int i=0;i<classes.size();i++){
+            wb.append("<sheet name=\"").append(xmlEsc(sheetNames.get(i))).append("\" sheetId=\"").append(i+1)
+              .append("\" r:id=\"rId").append(i+1).append("\"/>");
+            rels.append("<Relationship Id=\"rId").append(i+1)
+              .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet")
+              .append(i+1).append(".xml\"/>");}
+        wb.append("</sheets></workbook>");rels.append("</Relationships>");
+        zipEntry(zip,"xl/workbook.xml",wb.toString());
+        zipEntry(zip,"xl/_rels/workbook.xml.rels",rels.toString());
+        for(int i=0;i<classes.size();i++){
+            List<String> ns=Store.students(this,classes.get(i));
+            StringBuilder sh=new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                +"<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
+                +"<sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\""+(Lang.en?"0":"1")+"\"/></sheetViews>"
+                +"<cols><col min=\"1\" max=\"1\" width=\"8\"/><col min=\"2\" max=\"2\" width=\"42\"/></cols><sheetData>");
+            sh.append("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>").append(xmlEsc(tr("م")))
+              .append("</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>").append(xmlEsc(tr("اسم الطالب")))
+              .append("</t></is></c></row>");
+            for(int j=0;j<ns.size();j++){int r=j+2;
+                sh.append("<row r=\"").append(r).append("\"><c r=\"A").append(r).append("\"><v>").append(j+1)
+                  .append("</v></c><c r=\"B").append(r).append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                  .append(xmlEsc(ns.get(j))).append("</t></is></c></row>");}
+            sh.append("</sheetData></worksheet>");
+            zipEntry(zip,"xl/worksheets/sheet"+(i+1)+".xml",sh.toString());}
+        zip.close();return bos.toByteArray();
+    }
+    void zipEntry(java.util.zip.ZipOutputStream zip,String name,String content)throws Exception{
+        zip.putNextEntry(new java.util.zip.ZipEntry(name));
+        zip.write(content.getBytes("UTF-8"));zip.closeEntry();}
+
+    void shareDownload(String name,String mime,byte[] data,String chooser){shareDownloadMode(name,mime,data,chooser,true);}
+    void saveDownloadOnly(String name,String mime,byte[] data){shareDownloadMode(name,mime,data,"",false);}
+    void shareDownloadMode(String name,String mime,byte[] data,String chooser,boolean share){
         try{
             ContentValues cv=new ContentValues();
             cv.put(MediaStore.Downloads.DISPLAY_NAME,name);
@@ -6258,10 +6381,10 @@ void importStudentNamesExcel(Uri uri){
                 try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){out.write(data);}
                 Toast.makeText(this,tr("حُفظ في مجلد schedule: ")+f.getAbsolutePath(),Toast.LENGTH_LONG).show();return;}
             try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){out.write(data);}
-            Intent i=new Intent(Intent.ACTION_SEND);i.setType(mime);
+            if(share){Intent i=new Intent(Intent.ACTION_SEND);i.setType(mime);
             i.putExtra(Intent.EXTRA_STREAM,uri);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(i,tr(chooser)));
+            startActivity(Intent.createChooser(i,tr(chooser)));}
             Toast.makeText(this,tr("حُفظ في التنزيلات (Download/schedule)"),Toast.LENGTH_LONG).show();
         }catch(Exception e){
             Toast.makeText(this,tr("تعذّر تصدير التقرير"),Toast.LENGTH_LONG).show();}
