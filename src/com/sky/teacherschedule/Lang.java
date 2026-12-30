@@ -23,7 +23,11 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 7.6.0","Schedule — version 7.6.0"},
+        {"Schedule — إصدار 7.6.2","Schedule — version 7.6.2"},
+        {"تعذّر عرض هذا القسم مؤقتًا — بقية الإعدادات تعمل، أعد فتح الإعدادات للمحاولة مجددًا.","This section could not be shown right now — the rest of Settings works; reopen Settings to try again."},
+        {"تعذّر فتح الإعدادات كاملة هذه المرة، لكن التطبيق وبياناتك بخير. اضغط إعادة المحاولة، وإن تكرر الأمر حدّث التطبيق لآخر إصدار.","Settings could not open fully this time, but the app and your data are fine. Tap retry, and if it repeats, update the app to the latest version."},
+        {"🔄 إعادة محاولة فتح الإعدادات","🔄 Retry opening Settings"},
+        {"🏠 العودة إلى الرئيسية","🏠 Back to Home"},
         {"🏫 اختر الفصل","🏫 Choose the class"},
         {"لا فصول بعد — أضفها من الإعدادات","No classes yet — add them in Settings"},
         {"⏱ تنتهي بعد ","⏱ Ends in "},{"⏱ تبدأ بعد ","⏱ Starts in "},

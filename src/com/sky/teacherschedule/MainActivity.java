@@ -715,8 +715,25 @@ public class MainActivity extends Activity {
         else if(tab==2)showSchool(true);
         else if(tab==3)showDutyTab();
         else if(isStudentTab())showStudentsTab(tab-4);
-        else showMore();
+        else {try{showMore();}catch(Exception e){android.util.Log.e("Schedule","settings failed",e);settingsFallback();}}
         updateHeaderSub();
+    }
+    /** صفحة إعدادات احتياطية بسيطة: لا إغلاق تلقائي أبدًا عند فتح الإعدادات */
+    void settingsFallback(){
+        try{
+            LinearLayout body=bodyOf(page());
+            body.addView(sectionTitle("⚙️ الإعدادات"));
+            LinearLayout c=card();
+            c.addView(tv("تعذّر فتح الإعدادات كاملة هذه المرة، لكن التطبيق وبياناتك بخير. اضغط إعادة المحاولة، وإن تكرر الأمر حدّث التطبيق لآخر إصدار.",15,C_TEXT,false));
+            Button retry=primaryBtn("🔄 إعادة محاولة فتح الإعدادات",PURPLE);
+            retry.setLayoutParams(fullW(54));retry.setSingleLine(false);
+            retry.setOnClickListener(v->{settingsQuery="";showTabInPlace();});
+            c.addView(retry);
+            Button home=ghostBtn("🏠 العودة إلى الرئيسية",TEAL);
+            home.setLayoutParams(fullW(50));home.setSingleLine(false);
+            home.setOnClickListener(v->switchTab(0));
+            c.addView(home);body.addView(c);
+        }catch(Exception ignored){}
     }
     // ===== تبويبا جداول الطلاب وجداول المعلمين =====
     void showSchool(boolean teachers){
@@ -1459,7 +1476,6 @@ public class MainActivity extends Activity {
         else r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}),
             new LinearLayout.LayoutParams(0,-2,2));
         c.addView(r);
-        c.addView(r);
         c.addView(tv("أسماء الطلاب والفصول تُضاف وتُدار من الإعدادات 👥",12,C_MUTED,false));
         int count=(stuClass.isEmpty()||stuClass.equals("—"))?0:Store.students(this,stuClass).size();
         c.addView(tvRaw(tr("عدد طلاب الفصل المختار: ")+count,14,accentText(GREEN),true));
@@ -1483,6 +1499,12 @@ public class MainActivity extends Activity {
         c.addView(tv("التصدير للفصل المختار أو كل الفصول بصيغة Excel أو CSV أو نص، حفظًا في Download/schedule أو مشاركة.",12,C_MUTED,false));
         return c;
     }
+    /** إضافة بطاقة مجموعة إعدادات بأمان: فشل مجموعة واحدة لا يغلق التطبيق ولا يمنع بقية المجموعات */
+    void safeSettingsCard(LinearLayout group,java.util.function.Supplier<View> make){
+        try{View v=make.get();if(v!=null&&v.getParent()==null)group.addView(v);}
+        catch(Exception e){android.util.Log.e("Schedule","settings group failed",e);
+            try{group.addView(tv("تعذّر عرض هذا القسم مؤقتًا — بقية الإعدادات تعمل، أعد فتح الإعدادات للمحاولة مجددًا.",13,C_MUTED,false));}catch(Exception ignored){}}
+    }
     void showMore(){
         LinearLayout body=bodyOf(page());
         // «...» للإعدادات فقط — لا إحصائيات هنا (إحصائيات الحضور في تبويب الطلاب)
@@ -1500,13 +1522,13 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence t,int a,int b,int c){}});
         LinearLayout gPrivacy=settingsGroup(body,"🔕 الكتم والقفل",
             "كتم تلقائي حصص قفل بصمة رمز خصوصية mute lock pin fingerprint privacy do not disturb");
-        gPrivacy.addView(settingsExtraCard());
+        safeSettingsCard(gPrivacy,()->settingsExtraCard());
         LinearLayout gProfile=settingsGroup(body,"🙋 من أنا؟",
             "من أنا أنا مين اسمي المعلم حسابي حصصي تنبيهاتي who am i my name teacher profile account");
-        gProfile.addView(myTeacherCard());
+        safeSettingsCard(gProfile,()->myTeacherCard());
         LinearLayout gNames=settingsGroup(body,"👥 أسماء الطلاب والفصول",
             "أسماء طلاب فصل فصول استيراد تصدير إضافة قائمة excel csv student names classes roster import export add list");
-        gNames.addView(studentNamesSettingsCard());
+        safeSettingsCard(gNames,()->studentNamesSettingsCard());
         LinearLayout gAlerts=settingsGroup(body,"🔔 التنبيهات والجرس",
             "تنبيه حصة جرس مدرسة صوت رنين منبه دقيق alerts bell sound ring exact alarm notification");
         LinearLayout setCard=card();gAlerts.addView(setCard);
@@ -1733,7 +1755,7 @@ public class MainActivity extends Activity {
         LinearLayout gAbout=settingsGroup(body,"ℹ️ حول التطبيق والتحديث",
             "حول إصدار دليل استخدام تحديث about version guide update");
         LinearLayout about=card();gAbout.addView(about);
-        about.addView(tv("Schedule — إصدار 7.4.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 7.6.2",15,C_TEXT,true));
         Button guideB=ghostBtn("📖 دليل الاستخدام السريع",TEAL);
         guideB.setLayoutParams(fullW(52));guideB.setSingleLine(false);
         guideB.setOnClickListener(v->{haptic(v);userGuideDialog();});
