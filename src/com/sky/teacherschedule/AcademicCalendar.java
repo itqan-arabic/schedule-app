@@ -10,17 +10,23 @@ import java.util.*;
  * يُجلب ملف academic-calendars.json المُصان من تقاويم الوزارتين الرسمية
  * (السعودية: moe.gov.sa/ar/education/academic-calendar،
  *  مصر: الخريطة الزمنية لوزارة التربية والتعليم والتعليم الفني)
- * ويُطبَّق تلقائيًا: حدود الفصلين + العطل/الأعياد/الإجازات المطولة في
+ * ويُطبَّق تلقائيًا عند نجاح الجلب من الإنترنت: حدود الفصلين + العطل/الأعياد/الإجازات المطولة في
  * «العطل والإجازات» بالإعدادات (تتفعّل في حضور وغياب الطلاب) + فترات
  * الاختبارات كأحداث في التقويم المدرسي. التعديلات اليدوية محفوظة:
  * الإجازات/الأحداث اليدوية لا تُمس، وما حذفه المستخدم من عناصر
  * التقويم لا يعود، وحدود الفصلين المعدّلة يدويًا لا تُستبدل في
  * التحديث التلقائي (اختيار الدولة صراحة يعيد تطبيقها).
- * دون إنترنت: آخر نسخة مخزنة، ثم النسخة المدمجة في التطبيق.
+ * بعد مسح كافة البيانات تبقى أيام/أسابيع الدراسة 0 ولا تُحتسب إجازات ولا
+ * أيام اختبارات حتى يختار المستخدم السعودي/المصري وينجح الجلب من الإنترنت
+ * (البيانات مُصانة من الجهتين الرسميتين: وزارة التعليم السعودية، ووزارة
+ * التربية والتعليم والتعليم الفني المصرية). دون إنترنت بعد تفعيل التقويم
+ * تبقى آخر بيانات مطبقة كما هي دون تغيير.
  */
 public class AcademicCalendar {
     static final String URL="https://raw.githubusercontent.com/itqan-arabic/schedule-app/main/academic-calendars.json";
     static SharedPreferences prefs(Context c){return Store.prefs(c);}
+    /** هل التقويم محدّث ومفعّل للحساب؟ (انظر Store.academicReady) */
+    public static boolean ready(Context c){return Store.academicReady(c);}
     public static String country(Context c){String v=prefs(c).getString("calCountry","");return "eg".equals(v)?"eg":"sa".equals(v)?"sa":"";}
     public static boolean autoUpdate(Context c){return prefs(c).getBoolean("calAutoUpdate",true);}
     public static void setAutoUpdate(Context c,boolean v){prefs(c).edit().putBoolean("calAutoUpdate",v).apply();}
@@ -101,6 +107,7 @@ public class AcademicCalendar {
                 e.put("remindDays",7);e.put("calSource",country+":"+key);keep.put(e);}
         }catch(Exception ignored){}
         Store.putJsonArray(c,"events",keep);
+        Store.setAcademicReady(c,true);
         prefs(c).edit().putString("calCountry",country)
             .putString("calCacheJson",json)
             .putString("calDataUpdated",root.optString("updated",""))
@@ -111,12 +118,18 @@ public class AcademicCalendar {
             .apply();
         return true;
     }
-    /** اختيار الدولة صراحة: تطبيق فوري من المخزن/المدمج ثم تحديث من الإنترنت */
+    /** اختيار الدولة صراحة: يُسجَّل الاختيار ويُجلب التقويم من الإنترنت؛
+        لا يُفعَّل الحساب (تبقى الأيام/الأسابيع 0) حتى ينجح الجلب من المصدر
+        الرسمي. تبديل الدولة بعد تفعيل سابق يُبقي البيانات الحالية حتى ينجح
+        جلب الدولة الجديدة، فلا تُفقد الحسابات عند انقطاع الإنترنت. */
     public static boolean selectCountry(Context c,String country){
-        String json=cached(c);
-        boolean ok=json!=null&&apply(c,json,country,true);
-        prefs(c).edit().putLong("calLastCheck",0).apply();
-        return ok;
+        boolean same=country.equals(country(c));
+        prefs(c).edit().putString("calCountry",country)
+            .putLong("calLastCheck",0).apply();
+        if(!same&&!ready(c)){
+            // اختيار أول/بعد مسح: صفر حتى نجاح التحديث من الإنترنت
+            Store.setAcademicReady(c,false);}
+        return true;
     }
     static String fetch()throws Exception{
         String bust=URL+"?t="+System.currentTimeMillis();
@@ -140,14 +153,15 @@ public class AcademicCalendar {
             try{
                 String json=fetch();
                 if(countryData(json,country)==null)throw new IOException("bad data");
-                ok=apply(c,json,country,false);
+                ok=apply(c,json,country,!ready(c));
                 if(ok){prefs(c).edit().putLong("calLastUpdated",System.currentTimeMillis())
                     .putLong("calLastCheck",System.currentTimeMillis())
                     .putString("calLastStatus","online").apply();msg="online";}
             }catch(Exception e){
-                // دون إنترنت: تطبيق آخر نسخة مخزنة/المدمجة حتى لا يتعطل الحساب
-                String json=cached(c);
-                if(json!=null)ok=apply(c,json,country,false);
+                // دون إنترنت: لا تطبيق لنسخة مخزنة/مدمجة؛ إن لم يكن التقويم
+                // مفعّلًا تبقى الأيام/الأسابيع 0 حتى نجاح التحديث، وإن كان
+                // مفعّلًا تبقى آخر بيانات رسمية مطبقة كما هي.
+                ok=false;
                 prefs(c).edit().putLong("calLastCheck",System.currentTimeMillis())
                     .putString("calLastStatus","offline").apply();msg="offline";
             }
@@ -157,7 +171,9 @@ public class AcademicCalendar {
     }
     /** تحديث تلقائي عند الفتح: مرة يوميًا على الأكثر إن كان مفعّلًا واختيرت دولة */
     public static void autoRefresh(Context c,Done done){
-        if(country(c).isEmpty()||!autoUpdate(c))return;
+        if(country(c).isEmpty())return;
+        if(!ready(c)){refresh(c,done);return;} // اختيار معلّق: حاول حتى ينجح التحديث
+        if(!autoUpdate(c))return;
         long last=prefs(c).getLong("calLastCheck",0);
         if(System.currentTimeMillis()-last<24L*3600*1000)return;
         refresh(c,done);
@@ -167,6 +183,7 @@ public class AcademicCalendar {
         return new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(t));}
     /** ملخص للعرض: إجازات واختبارات التقويم الحالي */
     public static int[] counts(Context c){
+        if(!ready(c))return new int[]{0,0};
         int hol=0,exam=0;String country=country(c);
         for(Store.Holiday h:Store.holidays(c))if(h.source!=null&&h.source.startsWith(country+":"))hol++;
         JSONArray ev=Store.jsonArray(c,"events");

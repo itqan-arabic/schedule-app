@@ -53,7 +53,7 @@ public class Store {
         return Math.max(70,Math.min(150,v));}
     public static void setFontScaleEn(Context c,int v){
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
-    public static int attWeek(Context c){return Math.max(1,Math.min(totalWeeks(c),prefs(c).getInt("attWeek",1)));}
+    public static int attWeek(Context c){int t=totalWeeks(c);return t<=0?0:Math.max(1,Math.min(t,prefs(c).getInt("attWeek",1)));}
     // ===== التقويم الأكاديمي: فصلان دراسيان + إجازات، أسابيع الأحد–الخميس =====
     public static class Holiday{public long id;public String name="",start="",end="",kind="إجازة",source="";}
     public static class WeekInfo{public int num,term,termWeek;public String start="",end="";
@@ -63,7 +63,7 @@ public class Store {
     static String calCacheKey=null; static List<WeekInfo> calCacheWeeks=null; static List<Holiday> calCacheHolidays=null;
     static String calKey(Context c){
         SharedPreferences pr=prefs(c);
-        return pr.getString("term1Start","")+"|"+pr.getString("term1End","")+"|"
+        return pr.getBoolean("calReady",false)+"|"+pr.getString("term1Start","")+"|"+pr.getString("term1End","")+"|"
             +pr.getString("term2Start","")+"|"+pr.getString("term2End","")+"|"
             +pr.getString("schoolYearStart","")+"|"+pr.getString("holidays","[]");}
     /** هل حدّد المستخدم أسابيع الفصلين صراحة في الإعدادات؟ (الأربعة تواريخ موجودة وصحيحة ومرتبة) */
@@ -72,6 +72,67 @@ public class Store {
                t2s=prefDate(c,"term2Start",""),t2e=prefDate(c,"term2End","");
         if(t1s.isEmpty()||t1e.isEmpty()||t2s.isEmpty()||t2e.isEmpty())return false;
         return t1e.compareTo(t1s)>=0&&t2e.compareTo(t2s)>=0&&t2s.compareTo(t1e)>0;}
+    /** هل بيانات التقويم الأكاديمي محدّثة ومفعّلة للحساب؟
+        بعد مسح كافة البيانات (أو قبل أول تحديث) تكون false: أيام وأسابيع الدراسة
+        المحسوبة 0، ولا تُحتسب إجازات ولا أيام اختبارات، حتى يُختار التقويم
+        السعودي/المصري ويُجلب بنجاح من مصدره الرسمي التعليمي عبر الإنترنت.
+        توافقًا مع النسخ السابقة: تقويم محدد أصلًا قبل هذا الإصدار يبقى مفعّلًا. */
+    public static boolean academicReady(Context c){
+        if(prefs(c).contains("calReady"))return prefs(c).getBoolean("calReady",false);
+        return calendarDefined(c);}
+    public static void setAcademicReady(Context c,boolean v){
+        prefs(c).edit().putBoolean("calReady",v).apply();calCacheKey=null;calCacheWeeks=null;}
+    /** أيام الدراسة المحسوبة (الأحد–الخميس داخل الفصلين دون أيام الإجازات)؛ 0 قبل تحديث التقويم */
+    public static int studyDays(Context c){
+        if(!academicReady(c))return 0;int n=0;
+        for(WeekInfo w:weeks(c))for(int d=0;d<5;d++)if(!w.holidayDay[d])n++;
+        return n;}
+    /** أيام الإجازات/العطل المحسوبة (أيام دراسة واقعة داخل إجازة)؛ 0 قبل تحديث التقويم */
+    public static int holidayDays(Context c){
+        if(!academicReady(c))return 0;int n=0;
+        for(WeekInfo w:weeks(c))for(int d=0;d<5;d++)
+            if(w.holidayDay[d]&&w.holidayName[d]!=null&&!"خارج الفصل".equals(w.holidayName[d]))n++;
+        return n;}
+    /** أيام الاختبارات المحسوبة من أحداث التقويم (الأحد–الخميس، دون تكرار)؛ 0 قبل تحديث التقويم */
+    public static int examDays(Context c){
+        if(!academicReady(c))return 0;
+        Set<String> days=new HashSet<>();JSONArray ev=jsonArray(c,"events");
+        for(int i=0;i<ev.length();i++){JSONObject o=ev.optJSONObject(i);
+            if(o==null||!"اختبار".equals(o.optString("kind")))continue;
+            String a=o.optString("date"),b=o.optString("endDate",a);
+            Calendar cur=parseDate(a);if(cur==null||parseDate(b)==null)continue;
+            int guard=0;
+            while(fmtDate(cur).compareTo(b)<=0&&guard++<120){
+                int dow=cur.get(Calendar.DAY_OF_WEEK);
+                if(dow>=Calendar.SUNDAY&&dow<=Calendar.THURSDAY)days.add(fmtDate(cur));
+                cur.add(Calendar.DAY_OF_YEAR,1);}}
+        return days.size();}
+    /** مسح كافة بيانات التطبيق الداخلية: كل التفضيلات (بيانات+إعدادات+تقويم+قفل)
+        وإعدادات الويدجت وحالة المحدّث، مع بقاء أيام الدراسة 0 حتى تحديث التقويم.
+        الملفات الخارجية في مجلد schedule (نسخ/صور/تقارير) لا تُمس. */
+    public static void clearAllData(Context c){
+        prefs(c).edit().clear().putBoolean("calReady",false).apply();
+        c.getSharedPreferences("widgets",Context.MODE_PRIVATE).edit().clear().apply();
+        c.getSharedPreferences("updater",Context.MODE_PRIVATE).edit().clear().apply();
+        jsonRawCache.clear();jsonArrCache.clear();jsonObjCache.clear();
+        calCacheKey=null;calCacheWeeks=null;calCacheHolidays=null;}
+    /** مسح الإعدادات والتقويم الأكاديمي فقط (دون بيانات الجداول/الطلاب):
+        تصبح أيام/أسابيع الدراسة 0 حتى تحديث التقويم من الجهة الرسمية. */
+    public static void clearSettingsData(Context c){
+        SharedPreferences.Editor ed=prefs(c).edit();
+        for(String k:new String[]{"myTeacher","dark","langEn","colorTheme","fontSize",
+            "fontScaleAr","fontScaleEn","appIcon","alertSound","dutyAlert","dutyLead",
+            "lessonAlert","schoolBell","autoMute","autoBackup","lastAutoBackup","lead",
+            "lockEnabled","pinHash","attWeek","oldAttMigrated","examMaxV2","prevRinger",
+            "term1Start","term1End","term2Start","term2End","schoolYearStart",
+            "calCountry","calAutoUpdate","calCacheJson","calSuppressed","calTermManual",
+            "calLastCheck","calLastUpdated","calLastStatus","calDataUpdated","calYear",
+            "calSourceAr","calSourceEn","calSourceUrl"})
+            ed.remove(k);
+        ed.putBoolean("calReady",false).apply();
+        c.getSharedPreferences("widgets",Context.MODE_PRIVATE).edit().clear().apply();
+        c.getSharedPreferences("updater",Context.MODE_PRIVATE).edit().clear().apply();
+        calCacheKey=null;calCacheWeeks=null;calCacheHolidays=null;}
     static String prefDate(Context c,String key,String def){
         String v=prefs(c).getString(key,"");
         return v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}")?v:def;}
@@ -129,12 +190,14 @@ public class Store {
             a.put(o);}
         prefs(c).edit().putString("holidays",a.toString()).apply();}
     public static String holidayNameOn(Context c,String date){
+        if(!academicReady(c))return "";
         for(Holiday h:holidays(c))if(date.compareTo(h.start)>=0&&date.compareTo(h.end)<=0)
             return h.name.isEmpty()?"إجازة":h.name;
         return "";}
     public static boolean isHoliday(Context c,String date){return !holidayNameOn(c,date).isEmpty();}
     /** أسابيع الدراسة: كل أحد داخل حدود الفصل، وتُستبعد الأسابيع التي كل أيامها إجازة من الترقيم */
     public static List<WeekInfo> weeks(Context c){
+        if(!academicReady(c))return new ArrayList<>();
         String key=calKey(c);
         if(key.equals(calCacheKey)&&calCacheWeeks!=null)return calCacheWeeks;
         List<WeekInfo> out=new ArrayList<>();int num=0;
@@ -151,8 +214,6 @@ public class Store {
                     if(!w.holidayDay[d])allHoliday=false;}
                 if(!allHoliday){w.num=++num;w.termWeek=++tw;out.add(w);}
                 cur.add(Calendar.DAY_OF_YEAR,7);}}
-        if(out.isEmpty()){WeekInfo w=new WeekInfo();w.num=1;w.term=1;w.termWeek=1;
-            w.start=termStart(c,1);w.end=addDays(w.start,4);out.add(w);}
         calCacheKey=key;calCacheWeeks=out;
         return out;}
     /** الأسبوع الدراسي الحالي لتاريخ اليوم، أو null إن لم نكن داخل أسبوع دراسة */
@@ -169,6 +230,7 @@ public class Store {
     public static int totalWeeks(Context c){return weeks(c).size();}
     public static WeekInfo weekInfo(Context c,int week){
         List<WeekInfo> ws=weeks(c);
+        if(ws.isEmpty())return null;
         return ws.get(Math.max(1,Math.min(ws.size(),week))-1);}
     public static Calendar parseDate(String s){
         if(s==null)return null;
@@ -182,9 +244,11 @@ public class Store {
             cal.get(Calendar.YEAR),cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));}
     /** تاريخ يوم دراسي حسب التقويم الأكاديمي: اليوم ٠=الأحد … ٤=الخميس */
     public static String weekDayDate(Context c,int week,int day){
-        return addDays(weekInfo(c,week).start,Math.max(0,Math.min(4,day)));}
+        WeekInfo w=weekInfo(c,week);
+        return w==null?"":addDays(w.start,Math.max(0,Math.min(4,day)));}
     /** رقم الأسبوع الدراسي لتاريخ؛ أيام الإجازة/بين الفصلين تُقرَّب لأقرب أسبوع دراسة */
     public static int weekOfDate(Context c,String date){
+        if(!academicReady(c))return 0;
         if(parseDate(date)==null)return attWeek(c);
         List<WeekInfo> ws=weeks(c);int best=1;long bestDiff=Long.MAX_VALUE;
         for(WeekInfo w:ws){
@@ -192,7 +256,7 @@ public class Store {
             long diff=Math.abs(parseDate(date).getTimeInMillis()-parseDate(w.start).getTimeInMillis());
             if(diff<bestDiff){bestDiff=diff;best=w.num;}}
         return best;}
-    public static void setAttWeek(Context c,int v){prefs(c).edit().putInt("attWeek",Math.max(1,Math.min(totalWeeks(c),v))).apply();}
+    public static void setAttWeek(Context c,int v){int t=totalWeeks(c);prefs(c).edit().putInt("attWeek",t<=0?0:Math.max(1,Math.min(t,v))).apply();}
     public static boolean oldAttMigrated(Context c){return prefs(c).getBoolean("oldAttMigrated",false);}
     public static void setOldAttMigrated(Context c){prefs(c).edit().putBoolean("oldAttMigrated",true).apply();}
     public static boolean examMaxV2(Context c){return prefs(c).getBoolean("examMaxV2",false);}
@@ -224,6 +288,7 @@ public class Store {
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
             s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));s.put("schoolYearStart",schoolYearStart(c));
             s.put("term1Start",termStart(c,1));s.put("term1End",termEnd(c,1));s.put("term2Start",termStart(c,2));s.put("term2End",termEnd(c,2));
+            s.put("calReady",academicReady(c));
             s.put("calCountry",prefs(c).getString("calCountry",""));s.put("calAutoUpdate",prefs(c).getBoolean("calAutoUpdate",true));
             s.put("calSuppressed",prefs(c).getString("calSuppressed","[]"));s.put("calTermManual",prefs(c).getBoolean("calTermManual",false));
             JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);ho.put("kind",h.kind);ho.put("source",h.source==null?"":h.source);hol.put(ho);}s.put("holidays",hol);
@@ -270,6 +335,7 @@ public class Store {
                 for(String k:new String[]{"term1Start","term1End","term2Start","term2End"})
                     if(s.has(k))ed.putString(k,s.optString(k,""));
                 if(s.has("holidays"))ed.putString("holidays",s.optJSONArray("holidays")==null?"[]":s.optJSONArray("holidays").toString());
+                if(s.has("calReady"))ed.putBoolean("calReady",s.optBoolean("calReady",false));
                 if(s.has("calCountry"))ed.putString("calCountry",s.optString("calCountry",""));
                 if(s.has("calAutoUpdate"))ed.putBoolean("calAutoUpdate",s.optBoolean("calAutoUpdate",true));
                 if(s.has("calSuppressed"))ed.putString("calSuppressed",s.optString("calSuppressed","[]"));

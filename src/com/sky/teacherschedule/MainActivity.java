@@ -634,7 +634,7 @@ public class MainActivity extends Activity {
     void updateTodayBar(){
         if(todayBarText==null)return;
         StringBuilder sb=new StringBuilder("📌 ");
-        if(!Store.calendarDefined(this))sb.append(tr("حدّد أسابيع الفصلين في الإعدادات"));
+        if(!Store.academicReady(this))sb.append(tr("أيام الدراسة المحسوبة: 0 — حدّث التقويم الأكاديمي من الإعدادات"));
         else{
             Store.WeekInfo cur=Store.currentWeek(this);
             if(cur!=null)sb.append(tr("الأسبوع ")).append(cur.num).append("/").append(Store.totalWeeks(this))
@@ -1518,7 +1518,9 @@ public class MainActivity extends Activity {
         setCard.addView(tv("حدّد الأسبوع الأول والأخير في كل فصل دراسي وأيام العطل والإجازات؛ تُحسب منها أسابيع الحضور والغياب ودرجات انضباط الصف، وأسابيع الإجازة الكاملة لا تُرقَّم.",12,C_MUTED,false));
         // ===== مصدر التقويم الأكاديمي من الإنترنت: سعودي / مصري =====
         setCard.addView(tv("🌐 مصدر التقويم الأكاديمي من الإنترنت",15,C_TEXT,true));
-        setCard.addView(tv("اختر التقويم السعودي أو المصري وسيجلبه التطبيق من الإنترنت ويحدّثه تلقائيًا: حدود الفصلين والعطل والأعياد والإجازات المطولة تنزل في «العطل والإجازات» وتتفعّل في حضور وغياب الطلاب، وفترات الاختبارات تنزل في التقويم المدرسي، وتُحسب أسابيع الدراسة منها. تعديلاتك اليدوية محفوظة ولا تُمس.",12,C_MUTED,false));
+        setCard.addView(tv("اختر التقويم السعودي أو المصري وسيجلبه التطبيق من الإنترنت من الجهة الرسمية التعليمية ويحدّثه تلقائيًا: حدود الفصلين والعطل والأعياد والإجازات المطولة تنزل في «العطل والإجازات» وتتفعّل في حضور وغياب الطلاب، وفترات الاختبارات تنزل في التقويم المدرسي، وتُحسب أسابيع وأيام الدراسة والإجازات وأيام الاختبارات منها. تعديلاتك اليدوية محفوظة ولا تُمس.",12,C_MUTED,false));
+        if(!Store.academicReady(this))
+            setCard.addView(tv("⏳ التقويم الأكاديمي غير محدّث بعد: أيام الدراسة المحسوبة 0 وأسابيع الدراسة 0، ولا تُحتسب إجازات ولا أيام اختبارات (0) حتى تختار التقويم السعودي أو المصري وينجح تحديثه من الإنترنت من الجهة الرسمية التعليمية.",13,accentText(ORANGE),true));
         LinearLayout calSrcRow=rowL();
         String calCountry=AcademicCalendar.country(this);
         Button saBtn="sa".equals(calCountry)?primaryBtn("✓ 🇸🇦 التقويم السعودي",TEAL):ghostBtn("🇸🇦 التقويم السعودي",TEAL);
@@ -1529,12 +1531,12 @@ public class MainActivity extends Activity {
         calSrcRow.addView(saBtn);calSrcRow.addView(egBtn);setCard.addView(calSrcRow);
         if(!calCountry.isEmpty()){
             int[] calCounts=AcademicCalendar.counts(this);
-            String calInfo=tr("التقويم المستخدم: ")+tr("sa".equals(calCountry)?"السعودي":"المصري")
+            String calInfo=(Store.academicReady(this)?tr("التقويم المستخدم: "):tr("التقويم المختار (بانتظار التحديث من الإنترنت): "))+tr("sa".equals(calCountry)?"السعودي":"المصري")
                 +" "+AcademicCalendar.academicYear(this)
                 +"\n"+tr("المصدر: ")+AcademicCalendar.sourceName(this)
                 +(AcademicCalendar.dataUpdated(this).isEmpty()?"":"\n"+tr("بيانات التقويم محدثة بتاريخ: ")+AcademicCalendar.dataUpdated(this))
                 +(AcademicCalendar.lastUpdatedText(this).isEmpty()?"":"\n"+tr("آخر تحديث من الإنترنت: ")+AcademicCalendar.lastUpdatedText(this))
-                +("offline".equals(AcademicCalendar.lastStatus(this))?"\n"+tr("آخر محاولة لم تتصل بالإنترنت — تُستخدم آخر نسخة محفوظة في التطبيق."):"")
+                +("offline".equals(AcademicCalendar.lastStatus(this))?"\n"+tr(Store.academicReady(this)?"آخر محاولة لم تتصل بالإنترنت — تبقى آخر بيانات رسمية مطبقة كما هي.":"آخر محاولة لم تتصل بالإنترنت — تبقى أيام وأسابيع الدراسة 0 حتى ينجح التحديث."):"")
                 +"\n"+tr("من التقويم: ")+calCounts[0]+tr(" إجازة/عطلة مفعّلة في الحضور، و")+calCounts[1]+tr(" فترة اختبارات في التقويم المدرسي.");
             setCard.addView(tvRaw(calInfo,13,C_MUTED,false));
             LinearLayout calAutoRow=rowL();
@@ -1547,7 +1549,7 @@ public class MainActivity extends Activity {
             calRefresh.setLayoutParams(fullW(52));calRefresh.setSingleLine(false);
             calRefresh.setOnClickListener(v->{calRefresh.setEnabled(false);calRefresh.setText(tr("جارٍ تحديث التقويم من الإنترنت…"));
                 AcademicCalendar.refresh(this,(ok,msg)->{syncHolidayEvents();scheduleAllAsync();
-                    Toast.makeText(this,tr("online".equals(msg)?"حُدّث التقويم الأكاديمي من الإنترنت ✅ وطُبّق تلقائيًا":"تعذر الاتصال بالإنترنت — طُبّقت آخر نسخة محفوظة في التطبيق"),Toast.LENGTH_LONG).show();
+                    Toast.makeText(this,tr("online".equals(msg)?"حُدّث التقويم الأكاديمي من الإنترنت ✅ وطُبّق تلقائيًا":Store.academicReady(this)?"تعذر الاتصال بالإنترنت — تبقى آخر بيانات رسمية مطبقة كما هي":"تعذر الاتصال بالإنترنت — تبقى أيام وأسابيع الدراسة 0 حتى ينجح تحديث التقويم"),Toast.LENGTH_LONG).show();
                     showTabInPlace();});});
             setCard.addView(calRefresh);
         }
@@ -1555,13 +1557,18 @@ public class MainActivity extends Activity {
         setCard.addView(termDateRow(1,false));
         setCard.addView(termDateRow(2,true));
         setCard.addView(termDateRow(2,false));
-        setCard.addView(tvRaw(tr("أسابيع الدراسة المحسوبة: ")+Store.totalWeeks(this)
-            +"  •  "+tr("الفصل الأول: ")+shortDate(Store.termStart(this,1))+" – "+shortDate(Store.termEnd(this,1))
-            +"  •  "+tr("الفصل الثاني: ")+shortDate(Store.termStart(this,2))+" – "+shortDate(Store.termEnd(this,2)),13,accentText(TEAL),true));
-        setCard.addView(tvRaw(weekStatusText(),14,Store.calendarDefined(this)?TEAL:ORANGE,true));
+        setCard.addView(tvRaw(tr("أيام الدراسة المحسوبة: ")+Store.studyDays(this)
+            +"  •  "+tr("أسابيع الدراسة المحسوبة: ")+Store.totalWeeks(this)
+            +"  •  "+tr("أيام الإجازات المحسوبة: ")+Store.holidayDays(this)
+            +"  •  "+tr("أيام الاختبارات المحسوبة: ")+Store.examDays(this)
+            +(Store.academicReady(this)
+                ?"\n"+tr("الفصل الأول: ")+shortDate(Store.termStart(this,1))+" – "+shortDate(Store.termEnd(this,1))
+                +"  •  "+tr("الفصل الثاني: ")+shortDate(Store.termStart(this,2))+" – "+shortDate(Store.termEnd(this,2))
+                :""),13,accentText(Store.academicReady(this)?TEAL:ORANGE),true));
+        setCard.addView(tvRaw(weekStatusText(),14,Store.academicReady(this)?TEAL:ORANGE,true));
         setCard.addView(tv("🏖 العطل والإجازات",15,C_TEXT,true));
-        java.util.List<Store.Holiday> hols=Store.holidays(this);
-        if(hols.isEmpty())setCard.addView(tv("لا إجازات محددة بعد",12,C_MUTED,false));
+        java.util.List<Store.Holiday> hols=Store.academicReady(this)?Store.holidays(this):new java.util.ArrayList<>();
+        if(hols.isEmpty())setCard.addView(tv(Store.academicReady(this)?"لا إجازات محددة بعد":"لا إجازات محسوبة بعد (0) — حدّث التقويم الأكاديمي من الإنترنت أولًا",12,C_MUTED,false));
         for(Store.Holiday h:hols){
             LinearLayout hr=rowL();
             hr.addView(tvRaw("🏖 "+tr(h.kind)+" — "+h.name+"  •  "+shortDate(h.start)+(h.end.equals(h.start)?"":" – "+shortDate(h.end)),14,C_TEXT,false),
@@ -1591,7 +1598,7 @@ public class MainActivity extends Activity {
             "مسح حذف مدخلات بيانات clear delete data erase");
         setCard=card();gData.addView(setCard);
         setCard.addView(tv("مسح مدخلات التطبيق",15,accentText(RED),true));
-        setCard.addView(tv("اختر ما تريد مسحه فقط، وسيُطلب تأكيد قبل المسح.",12,C_MUTED,false));
+        setCard.addView(tv("اختر ما تريد مسحه فقط، أو اختر «مسح كافة بيانات التطبيق» لتحديد الكل ومسح كل معلومات التطبيق. سيُطلب تأكيد قبل المسح.",12,C_MUTED,false));
         Button clearB=primaryBtn("🗑 مسح مدخلات محددة…",RED);
         clearB.setLayoutParams(fullW(52));
         clearB.setOnClickListener(v->clearDataDialog());
@@ -1627,7 +1634,7 @@ public class MainActivity extends Activity {
         LinearLayout gAbout=settingsGroup(body,"ℹ️ حول التطبيق والتحديث",
             "حول إصدار دليل استخدام تحديث about version guide update");
         LinearLayout about=card();gAbout.addView(about);
-        about.addView(tv("Schedule — إصدار 5.1.2",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 7.3.0",15,C_TEXT,true));
         Button guideB=ghostBtn("📖 دليل الاستخدام السريع",TEAL);
         guideB.setLayoutParams(fullW(52));guideB.setSingleLine(false);
         guideB.setOnClickListener(v->{haptic(v);userGuideDialog();});
@@ -1743,11 +1750,16 @@ public class MainActivity extends Activity {
     // ===== التقويم الأكاديمي: إدخال يدوي أو من صورة =====
     /** اختيار دولة التقويم: تطبيق فوري ثم تحديث من الإنترنت */
     void selectAcademicCountry(String country){
-        boolean ok=AcademicCalendar.selectCountry(this,country);
-        syncHolidayEvents();scheduleAllAsync();
-        Toast.makeText(this,tr(ok?("sa".equals(country)?"طُبّق التقويم الأكاديمي السعودي ✅":"طُبّق التقويم الأكاديمي المصري ✅"):"تعذر تطبيق التقويم"),Toast.LENGTH_LONG).show();
+        AcademicCalendar.selectCountry(this,country);
+        Toast.makeText(this,tr("جارٍ جلب التقويم الأكاديمي من الإنترنت من الجهة الرسمية التعليمية…"),Toast.LENGTH_LONG).show();
         showTabInPlace();
-        AcademicCalendar.refresh(this,(ok2,msg)->{if(ok2){syncHolidayEvents();scheduleAllAsync();showTabInPlace();}});
+        AcademicCalendar.refresh(this,(ok2,msg)->{
+            if(ok2){syncHolidayEvents();scheduleAllAsync();
+                Toast.makeText(this,tr("sa".equals(country)?"طُبّق التقويم الأكاديمي السعودي ✅":"طُبّق التقويم الأكاديمي المصري ✅"),Toast.LENGTH_LONG).show();}
+            else Toast.makeText(this,tr(Store.academicReady(this)
+                ?"تعذر الاتصال بالإنترنت — تبقى آخر بيانات رسمية مطبقة كما هي"
+                :"تعذر الاتصال بالإنترنت — تبقى أيام وأسابيع الدراسة 0 حتى ينجح تحديث التقويم"),Toast.LENGTH_LONG).show();
+            showTabInPlace();});
     }
     LinearLayout termDateRow(int term,boolean isStart){
         LinearLayout r=rowL();
@@ -1755,10 +1767,10 @@ public class MainActivity extends Activity {
             +(isStart?" — بداية الأسبوع الأول":" — نهاية الأسبوع الأخير");
         r.addView(tv(label,14,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         Button b=ghostBtn("",TEAL);
-        b.setText(shortDate(isStart?Store.termStart(this,term):Store.termEnd(this,term)));
+        b.setText(Store.academicReady(this)?shortDate(isStart?Store.termStart(this,term):Store.termEnd(this,term)):tr("غير محددة (0)"));
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(130),dp(46)));
         b.setOnClickListener(v->{
-            Calendar sc=Store.parseDate(isStart?Store.termStart(this,term):Store.termEnd(this,term));
+            Calendar sc=Store.academicReady(this)?Store.parseDate(isStart?Store.termStart(this,term):Store.termEnd(this,term)):null;
             if(sc==null)sc=Calendar.getInstance();
             new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{
                 String iso=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);
@@ -3520,6 +3532,7 @@ public class MainActivity extends Activity {
     }
     /** ترحيل/مزامنة عند الفتح: أحداث الإجازة القديمة تنزل في الإعدادات وتتفعّل في الحضور، والعكس */
     void syncHolidayEvents(){
+        if(!Store.academicReady(this))return; // لا إجازات/أحداث محسوبة قبل تحديث التقويم
         org.json.JSONArray a=Store.jsonArray(this,"events");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o!=null)syncEventToHoliday(o);}
         for(Store.Holiday h:Store.holidays(this))syncHolidayToEvent(h);
@@ -4082,7 +4095,7 @@ public class MainActivity extends Activity {
     }
     /** إجمالي أسابيع الدراسة (من بداية الدراسة لنهايتها دون أسابيع الإجازة الكاملة) ونحن في الأسبوع رقم كم */
     String weekStatusText(){
-        if(!Store.calendarDefined(this))return tr("حدّد أسابيع الفصلين في الإعدادات لفتح متابعة الطلاب");
+        if(!Store.academicReady(this))return tr("📅 أيام الدراسة المحسوبة: 0 • أسابيع الدراسة: 0 — حدّث التقويم الأكاديمي (السعودي/المصري) من الإنترنت في الإعدادات");
         int total=Store.totalWeeks(this);
         Store.WeekInfo cur=Store.currentWeek(this);
         if(cur!=null)return tr("📅 نحن في الأسبوع ")+cur.num+tr(" من ")+total+" "+tr("أسبوع دراسة")
@@ -4100,7 +4113,7 @@ public class MainActivity extends Activity {
         hideStuActionBar();
         ScrollView stuScroll=page();
         LinearLayout body=bodyOf(stuScroll);
-        if(!Store.calendarDefined(this)){
+        if(!Store.academicReady(this)){
             LinearLayout hero=col();hero.setBackground(grad(Color.rgb(154,52,18),ORANGE));
             hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
             LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
@@ -4108,9 +4121,10 @@ public class MainActivity extends Activity {
             hero.addView(tv("متابعة الطلاب",24,Color.WHITE,true));
             body.addView(hero);
             LinearLayout gate=card();
-            gate.addView(tv("⚠️ حدّد أسابيع الدراسة أولًا",19,accentText(ORANGE),true));
-            gate.addView(tv("لا يمكن دخول متابعة الطلاب قبل تحديد أسابيع الدراسة: حدّد في الإعدادات الأسبوع الأول والأخير في الفصل الدراسي الأول، والأسبوع الأول والأخير في الفصل الدراسي الثاني، وأيام العطل والإجازات. سيحسب التطبيق عدد أسابيع الدراسة من بداية الدراسة إلى نهايتها (دون أسابيع الإجازة الكاملة) ويخبرك نحن في الأسبوع رقم كم.",15,C_TEXT,false));
-            Button go=primaryBtn("⚙️ الذهاب إلى الإعدادات لتحديد الأسابيع",PURPLE);
+            gate.addView(tv("⚠️ حدّث التقويم الأكاديمي أولًا",19,accentText(ORANGE),true));
+            gate.addView(tv("أيام الدراسة المحسوبة الآن 0 وأسابيع الدراسة 0، ولا تُحتسب إجازات ولا أيام اختبارات. لا يمكن دخول متابعة الطلاب حتى تختار في الإعدادات التقويم السعودي أو المصري وينجح تحديثه من الإنترنت من الجهة الرسمية التعليمية؛ عندها تُحسب الأسابيع والإجازات وأيام الاختبارات من التقويم ويُفتح هذا القسم.",15,C_TEXT,false));
+            gate.addView(tvRaw(tr("أيام الدراسة المحسوبة: ")+"0  •  "+tr("أسابيع الدراسة المحسوبة: ")+"0  •  "+tr("أيام الإجازات المحسوبة: ")+"0  •  "+tr("أيام الاختبارات المحسوبة: ")+"0",14,accentText(ORANGE),true));
+            Button go=primaryBtn("⚙️ الذهاب إلى الإعدادات لتحديث التقويم الأكاديمي",PURPLE);
             go.setLayoutParams(fullW(54));go.setSingleLine(false);
             go.setOnClickListener(v->{haptic(v);switchTab(5);});
             gate.addView(go);
@@ -5483,7 +5497,7 @@ void importStudentNamesExcel(Uri uri){
         String[][] steps={
             {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم. اضغطه للذهاب لمتابعة الطلاب."},
             {"🙋 من أنا؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
-            {"📅 أسابيع الدراسة","من الإعدادات اختر التقويم السعودي أو المصري ليُجلب من الإنترنت ويُحدَّث تلقائيًا (أو حدّد الأسابيع يدويًا أو بصورة). متابعة الطلاب لا تفتح قبل تحديد الأسابيع."},
+            {"📅 أسابيع الدراسة","من الإعدادات اختر التقويم السعودي أو المصري ليُجلب من الإنترنت من الجهة الرسمية التعليمية ويُحدَّث تلقائيًا. قبل نجاح التحديث تكون أيام وأسابيع الدراسة المحسوبة 0 ولا تُحتسب إجازات ولا أيام اختبارات، ومتابعة الطلاب لا تفتح."},
             {"👥 أسماء الطلاب","استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ."},
             {"✓× الحضور والغياب","اختر الفصل الدراسي والأسبوع واليوم، واضغط ✓/× أو اسحب البطاقة. من إشعار الحصة اضغط «سجّل حضور الفصل» ليفتح الفصل واليوم جاهزين."},
             {"⭐ انضباط الصف","سلوك ومشاركة وواجب أسبوعيًا من ٥ مع ملاحظة مكتوبة عن كل طالب تظهر في التقارير."},
@@ -6338,6 +6352,7 @@ void importStudentNamesExcel(Uri uri){
     // ===== مسح مدخلات محددة من الإعدادات =====
     void clearDataDialog(){
         final String[] labels={
+            "مسح كافة بيانات التطبيق",
             "الجدول كاملًا (كل الحصص)",
             "حصص المدرسين فقط",
             "حصص الفصول فقط",
@@ -6346,50 +6361,110 @@ void importStudentNamesExcel(Uri uri){
             "المشاركات والواجب والسلوك",
             "أسماء الطلاب",
             "درجات الاختبارات",
-            "التقويم المدرسي",
-            "الاحتياطي والتبديل"};
+            "التقويم المدرسي والعطل والإجازات",
+            "الاحتياطي والتبديل",
+            "الإعدادات والتقويم الأكاديمي والقفل والويدجت"};
         final boolean[] checked=new boolean[labels.length];
-        dlgBuilder().setTitle(tr("🗑 مسح مدخلات محددة"))
-            .setMultiChoiceItems(Lang.trAll(labels),checked,(d,which,isChecked)->checked[which]=isChecked)
+        LinearLayout form=col();form.setLayoutDirection(dir());
+        form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        form.addView(tv("اختيار «مسح كافة بيانات التطبيق» يحدّد كل الفئات لمسح كل معلومات التطبيق، وإلغاء أي فئة يلغي التحديد الكامل.",13,C_MUTED,false));
+        final List<CheckBox> boxes=new ArrayList<>();
+        final boolean[] syncing={false};
+        for(int i=0;i<labels.length;i++){
+            final int idx=i;
+            CheckBox cb=styledCheckBox();cb.setText(tr(labels[i]));
+            cb.setTextSize(15*fontScale);cb.setSingleLine(false);
+            if(i==0){cb.setTextColor(accentText(RED));cb.setTypeface(appFontBold);}
+            cb.setPadding(dp(6),dp(10),dp(6),dp(10));
+            cb.setOnCheckedChangeListener((b,isChecked)->{
+                if(syncing[0])return;
+                syncing[0]=true;
+                if(idx==0){
+                    // تحديد الكل / إلغاء الكل
+                    for(int k=0;k<labels.length;k++){checked[k]=isChecked;boxes.get(k).setChecked(isChecked);}
+                }else{
+                    checked[idx]=isChecked;
+                    boolean all=true;
+                    for(int k=1;k<labels.length;k++)if(!checked[k])all=false;
+                    checked[0]=all;boxes.get(0).setChecked(all);
+                }
+                syncing[0]=false;});
+            boxes.add(cb);form.addView(cb);
+        }
+        ScrollView sv=new ScrollView(this);sv.addView(form);
+        dlgBuilder().setTitle(tr("🗑 مسح مدخلات محددة")).setView(sv)
             .setPositiveButton(tr("متابعة المسح"),(d,w)->{
                 List<String> sel=new ArrayList<>();
-                for(int i=0;i<labels.length;i++)if(checked[i])sel.add(tr(labels[i]));
+                for(int i=1;i<labels.length;i++)if(checked[i])sel.add(tr(labels[i]));
                 if(sel.isEmpty()){
                     Toast.makeText(this,tr("لم تختر شيئًا للمسح"),Toast.LENGTH_SHORT).show();return;}
                 StringBuilder sb=new StringBuilder();
                 sb.append(tr("سيتم مسح ما يلي نهائيًا من التطبيق:")).append("\n");
                 for(String x:sel)sb.append("• ").append(x).append("\n");
                 sb.append(tr("لا يمكن التراجع. يُنصح بعمل نسخة احتياطية أولًا من «المزيد»."));
-                dlgBuilder().setTitle(tr("⚠️ تأكيد المسح"))
+                if(checked[0])confirmWipeAll(sb.toString(),checked);
+                else dlgBuilder().setTitle(tr("⚠️ تأكيد المسح"))
                     .setMessage(sb.toString())
                     .setPositiveButton(tr("نعم، امسح المحدد"),(d2,w2)->clearSelectedData(checked))
                     .setNegativeButton(tr("إلغاء"),null).show();
             })
             .setNegativeButton(tr("إلغاء"),null).show();
     }
+    /** تأكيد قوي لمسح كافة البيانات: كتابة كلمة المسح صراحة */
+    void confirmWipeAll(String summary,boolean[] checked){
+        LinearLayout form=col();form.setLayoutDirection(dir());
+        form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        form.addView(tvRaw(summary,14,C_TEXT,false));
+        form.addView(tv("⚠️ سيُمسح كل شيء داخل التطبيق: الجداول والإشراف ومتابعة الطلاب والحضور والدرجات والتقويم والإعدادات والقفل والويدجت، وتصبح أيام الدراسة المحسوبة 0 وأسابيع الدراسة 0 ولا تُحتسب إجازات ولا أيام اختبارات حتى تحديث التقويم الأكاديمي (السعودي/المصري) من الإنترنت من الجهة الرسمية التعليمية. ملفات مجلد schedule الخارجية (النسخ والصور والتقارير) لا تُمس.",14,accentText(RED),true));
+        form.addView(tv("للتأكيد اكتب كلمة «مسح» ثم اضغط زر المسح:",14,C_TEXT,true));
+        EditText word=input("مسح");word.setGravity(Gravity.CENTER);form.addView(word);
+        ScrollView sv=new ScrollView(this);sv.addView(form);
+        dlgBuilder().setTitle(tr("⚠️ مسح كافة بيانات التطبيق")).setView(sv)
+            .setPositiveButton(tr("نعم، امسح كافة البيانات"),(d,w)->{
+                String v=word.getText().toString().trim();
+                if(!v.equals("مسح")&&!v.equalsIgnoreCase("DELETE")){
+                    Toast.makeText(this,tr("لم تُكتب كلمة «مسح» — لم يُمسح شيء"),Toast.LENGTH_LONG).show();
+                    confirmWipeAll(summary,checked);return;}
+                clearSelectedData(checked);})
+            .setNegativeButton(tr("إلغاء"),null).show();
+    }
     void clearSelectedData(boolean[] c){
-        // 0 الكل 1 مدرسين 2 فصول 3 إشراف 4 حضور 5 مشاركات/واجب 6 أسماء 7 درجات 8 تقويم 9 احتياطي
-        if(c[0]||c[1]||c[2]){
+        // 0 الكل 1 الجدول 2 مدرسين 3 فصول 4 إشراف 5 حضور 6 مشاركات/واجب/سلوك
+        // 7 أسماء 8 درجات 9 تقويم/إجازات 10 احتياطي 11 إعدادات/تقويم أكاديمي/قفل/ويدجت
+        if(c[0]){
+            Store.clearAllData(this);
+            entries=new ArrayList<>();attMarks.clear();stuUndoStack.clear();stuLastOrder.clear();
+            stuClass="";attClass="";gradeClass="";stuDate="";stuSubject="";stuFocus="";stuSearch="";
+            stuSection=0;stuWeek=0;stuAttWeek=0;stuAttDay=-1;stuTerm=1;stuMidterm=1;stuTermInit=false;
+            dutyFilter=0;dutySearch="";settingsQuery="";gridSelected="الجدول كاملًا";
+            cachedDutyCount=-1;unlocked=true;
+            applyAppIcon(0);Lang.init(this);
+            scheduleAllAsync();
+            Toast.makeText(this,tr("تم مسح كافة بيانات التطبيق ✅ أيام الدراسة المحسوبة الآن 0 حتى تحديث التقويم الأكاديمي"),Toast.LENGTH_LONG).show();
+            rebuildInPlace();
+            return;
+        }
+        if(c[1]||c[2]||c[3]){
             List<Store.Entry> keep=new ArrayList<>();
             for(Store.Entry e:entries){
                 boolean classEntry="class".equals(e.source);
                 boolean teacherEntry=!classEntry&&!e.teacher.trim().isEmpty();
-                if(c[0])continue;
-                if(c[1]&&teacherEntry)continue;
-                if(c[2]&&classEntry)continue;
+                if(c[1])continue;
+                if(c[2]&&teacherEntry)continue;
+                if(c[3]&&classEntry)continue;
                 keep.add(e);
             }
             entries=keep;Store.save(this,entries);
         }
-        if(c[3])Store.saveDuties(this,new ArrayList<>());
-        if(c[4]){
+        if(c[4])Store.saveDuties(this,new ArrayList<>());
+        if(c[5]){
             Store.putJsonArray(this,"attendance",new org.json.JSONArray());
             org.json.JSONArray a=Store.jsonArray(this,"studentRecords");
             for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
                 if(o!=null)try{o.put("marks",new org.json.JSONObject());o.put("triState",1);}catch(Exception ignored){}}
             Store.putJsonArray(this,"studentRecords",a);
         }
-        if(c[5]){
+        if(c[6]){
             org.json.JSONArray a=Store.jsonArray(this,"studentRecords");
             for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
                 if(o!=null)try{o.put("participation",new org.json.JSONObject());
@@ -6399,13 +6474,18 @@ void importStudentNamesExcel(Uri uri){
             Store.putJsonArray(this,"studentRecords",a);
             Store.putJsonArray(this,"weeklyGrades",new org.json.JSONArray());
         }
-        stuUndoStack.clear();if(c[6])Store.putJsonObject(this,"students",new org.json.JSONObject());
-        if(c[7]){Store.putJsonArray(this,"grades",new org.json.JSONArray());Store.putJsonArray(this,"examGrades",new org.json.JSONArray());}
-        if(c[8]){Store.putJsonArray(this,"events",new org.json.JSONArray());Store.saveHolidays(this,new java.util.ArrayList<>());}
-        if(c[9])Store.saveCovers(this,new ArrayList<>());
+        stuUndoStack.clear();if(c[7])Store.putJsonObject(this,"students",new org.json.JSONObject());
+        if(c[8]){Store.putJsonArray(this,"grades",new org.json.JSONArray());Store.putJsonArray(this,"examGrades",new org.json.JSONArray());}
+        if(c[5]&&c[6]&&c[7]&&c[8])Store.putJsonArray(this,"studentRecords",new org.json.JSONArray());
+        if(c[9]){Store.putJsonArray(this,"events",new org.json.JSONArray());Store.saveHolidays(this,new java.util.ArrayList<>());}
+        if(c[10])Store.saveCovers(this,new ArrayList<>());
+        if(c[11]){Store.clearSettingsData(this);applyAppIcon(0);Lang.init(this);unlocked=true;
+            stuWeek=0;stuAttWeek=0;}
         attMarks.clear();stuClass="";attClass="";gradeClass="";
         scheduleAllAsync();
-        Toast.makeText(this,tr("تم مسح المدخلات المحددة ✅"),Toast.LENGTH_LONG).show();
+        Toast.makeText(this,tr(c[11]
+            ?"تم مسح المحدد ✅ أيام الدراسة المحسوبة الآن 0 حتى تحديث التقويم الأكاديمي"
+            :"تم مسح المدخلات المحددة ✅"),Toast.LENGTH_LONG).show();
         rebuildInPlace();
     }
 
