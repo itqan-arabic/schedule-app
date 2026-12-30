@@ -205,7 +205,7 @@ public class Notifier {
         for(int guard=0;guard<60;guard++){
             String ds=String.format(java.util.Locale.US,"%04d-%02d-%02d",cal.get(Calendar.YEAR),cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));
             boolean hol=!Store.holidayNameOn(c,ds).isEmpty();
-            boolean outside=Store.calendarDefined(c)&&!((ds.compareTo(Store.termStart(c,1))>=0&&ds.compareTo(Store.termEnd(c,1))<=0)||(ds.compareTo(Store.termStart(c,2))>=0&&ds.compareTo(Store.termEnd(c,2))<=0));
+            boolean outside=Store.academicReady(c)&&Store.calendarDefined(c)&&!((ds.compareTo(Store.termStart(c,1))>=0&&ds.compareTo(Store.termEnd(c,1))<=0)||(ds.compareTo(Store.termStart(c,2))>=0&&ds.compareTo(Store.termEnd(c,2))<=0));
             if(!hol&&!outside)break;
             cal.add(Calendar.DAY_OF_YEAR,7);
         }
