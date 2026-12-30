@@ -581,8 +581,8 @@ public class MainActivity extends Activity {
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         // شريط إجراءات لاصق لمتابعة الطلاب: خارج منطقة التمرير فيبقى ظاهرًا دائمًا
         stuActionBar=col();stuActionBar.setLayoutDirection(dir());
-        stuActionBar.setBackground(roundStroke(dark?Color.rgb(10,38,34):Color.rgb(236,253,245),0,GREEN));
-        stuActionBar.setPadding(dp(10),dp(6),dp(10),dp(6));stuActionBar.setElevation(dp(12));
+        stuActionBar.setBackgroundColor(Color.TRANSPARENT);
+        stuActionBar.setPadding(dp(12),dp(4),dp(12),dp(2));
         stuActionBar.setVisibility(View.GONE);
         root.addView(stuActionBar);
         // التنقل السفلي: قائمتان منفصلتان بوضوح
@@ -675,7 +675,7 @@ public class MainActivity extends Activity {
         LinearLayout body=col();int pad=isTablet()?36:16;body.setPadding(dp(pad),dp(12),dp(pad),dp(28));pageBody=body;
         sv.addView(body);sv.setTag(body);
         content.removeAllViews();content.addView(sv);
-        if(!noPageAnim){body.setAlpha(0f);body.setTranslationY(dp(18));
+        if(!noPageAnim&&tab!=4){body.setAlpha(0f);body.setTranslationY(dp(18));
         body.animate().alpha(1f).translationY(0).setDuration(320)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
         return sv;
@@ -757,30 +757,78 @@ public class MainActivity extends Activity {
             return d+" "+(Lang.en?monthsEn[m]:monthsAr[m])+" "+y+(Lang.en?" AH":"هـ");
         }catch(Exception e){return "";}
     }
+    int stuBuildToken=0;
+    /** بناء بطاقات الطلاب على دفعات صغيرة بين الإطارات حتى لا يتجمد التبويب عند الفتح */
+    void buildStuCardsChunked(int total,java.util.function.IntConsumer buildOne,Runnable done){
+        final int token=++stuBuildToken;
+        final int[] next={0};
+        Runnable[] step=new Runnable[1];
+        step[0]=()->{
+            if(token!=stuBuildToken)return;
+            int end=Math.min(total,next[0]+(next[0]==0?14:10));
+            while(next[0]<end)buildOne.accept(next[0]++);
+            if(next[0]<total)ticker.postDelayed(step[0],16);
+            else if(done!=null)done.run();
+        };
+        step[0].run();
+    }
     /** إخفاء شريط إجراءات متابعة الطلاب اللاصق */
     void hideStuActionBar(){
+        stuBuildToken++;
         if(stuActionBar!=null){stuActionBar.setVisibility(View.GONE);stuActionBar.removeAllViews();}
         stuStickyText=null;
     }
-    /** شريط إجراءات لاصق أسفل متابعة الطلاب (خارج التمرير): عنوان/عدّاد + أزرار القسم الحالي */
+    /** شريط إجراءات عائم أسفل متابعة الطلاب: كبسولة متدرجة، أيقونة داخل دائرة ملوّنة واسم واضح تحتها */
     void setStuActionBar(String label,Button[] btns){
         if(stuActionBar==null)return;
         stuActionBar.removeAllViews();
+        LinearLayout dock=col();dock.setLayoutDirection(dir());
+        GradientDrawable dockBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            dark?new int[]{Color.rgb(8,47,40),Color.rgb(15,35,66),Color.rgb(42,22,74)}
+                :new int[]{Color.rgb(236,253,245),Color.WHITE,Color.rgb(238,242,255)});
+        dockBg.setCornerRadius(dp(28));dockBg.setStroke(dp(1),dark?Color.rgb(45,90,90):C_LINE);
+        dock.setBackground(dockBg);dock.setElevation(dp(14));
+        dock.setPadding(dp(14),dp(9),dp(14),dp(10));
+        LinearLayout head=rowL();
+        TextView dot=tvRaw("●",11,accentText(GREEN),true);
+        head.addView(dot);
         stuStickyText=tvRaw(label,13,C_TEXT,true);
         stuStickyText.setSingleLine(true);
         stuStickyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        stuActionBar.addView(stuStickyText);
-        LinearLayout row=rowL();
+        stuStickyText.setPaddingRelative(dp(6),0,0,0);
+        head.addView(stuStickyText,new LinearLayout.LayoutParams(0,-2,1));
+        dock.addView(head);
+        LinearLayout row=rowL();row.setPadding(0,dp(4),0,0);
         for(Button b:btns){
-            b.setSingleLine(false);b.setEllipsize(null);b.setTextSize(12*fontScale);
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(50),1);
-            bp.setMargins(dp(3),dp(4),dp(3),dp(2));b.setLayoutParams(bp);
-            row.addView(b);}
-        stuActionBar.addView(row);
+            String txt=b.getText()==null?"":b.getText().toString().trim();
+            String icon=txt,lab=txt;
+            int sp=txt.indexOf(' ');
+            if(sp>0&&sp<=3){icon=txt.substring(0,sp);lab=txt.substring(sp+1).trim();}
+            int col=b.getTag() instanceof Integer?(Integer)b.getTag():GREEN;
+            LinearLayout tile=col();tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(2),dp(6),dp(2),dp(5));
+            tile.setBackground(roundStroke(dark?Color.argb(46,255,255,255):Color.argb(20,Color.red(col),Color.green(col),Color.blue(col)),20,
+                dark?Color.argb(70,255,255,255):Color.argb(90,Color.red(col),Color.green(col),Color.blue(col))));
+            tile.setContentDescription(txt);
+            TextView ic=tvRaw(icon,17,Color.WHITE,true);ic.setGravity(Gravity.CENTER);
+            ic.setBackground(gradR(darken(col,0.05f),darken(col,0.42f),18));ic.setElevation(dp(4));
+            tile.addView(ic,new LinearLayout.LayoutParams(dp(44),dp(38)));
+            TextView lb=tvRaw(lab,12,C_TEXT,true);lb.setGravity(Gravity.CENTER);
+            lb.setSingleLine(false);lb.setPadding(0,dp(4),0,0);
+            tile.addView(lb);
+            tile.setOnClickListener(v->{v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90)
+                .withEndAction(()->v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start();
+                b.performClick();});
+            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);
+            tp.setMargins(dp(4),dp(2),dp(4),dp(2));tile.setLayoutParams(tp);
+            row.addView(tile);
+        }
+        dock.addView(row);
+        stuActionBar.addView(dock);
         stuActionBar.setVisibility(View.VISIBLE);
     }
     Button stuBarBtn(String label,int color,Runnable go){
-        Button b=ghostBtn(label,color);
+        Button b=ghostBtn(label,color);b.setTag(color);
         b.setOnClickListener(v->{haptic(v);go.run();});
         return b;
     }
@@ -3043,16 +3091,18 @@ public class MainActivity extends Activity {
 
     // ===== 8) إحصائيات الحضور (في تبويب الطلاب فقط) =====
     /** إحصائيات الحضور والغياب — مكانها تبويب الطلاب (قسم الحضور) فقط، لا الإعدادات */
-    LinearLayout attendanceStatsSection(boolean animate){
-        LinearLayout wrap=col();
-        wrap.addView(tvRaw(tr("📊 إحصائيات الحضور والغياب")+" — "+termLabel(stuTerm),17,C_TEXT,true));
+    DonutView stuDonut; TextView stuLegendPres,stuLegendAbs,stuLegendLate;
+    View stuStatPres,stuStatAbs,stuStatLate;
+    int[] attStatsCounts(){
         int pres=0,abs=0,late=0;
         org.json.JSONArray recs=Store.jsonArray(this,"studentRecords");
         for(int i=0;i<recs.length();i++){org.json.JSONObject o=recs.optJSONObject(i);if(o==null)continue;
             if(!stuClass.isEmpty()&&!o.optString("class").equals(stuClass))continue;
             String rd=o.optString("date","");
             if(Store.parseDate(rd)!=null&&!dateInTerm(rd,stuTerm))continue;
-            List<String> recStudents=Store.students(this,o.optString("class"));
+            List<String> recStudents=stuClassStudentsCache.get(o.optString("class"));
+            if(recStudents==null){recStudents=Store.students(this,o.optString("class"));
+                stuClassStudentsCache.put(o.optString("class"),recStudents);}
             if(recStudents.isEmpty()){ // فصل أُعيدت تسميته: العلامات الصريحة فقط
                 org.json.JSONObject m=o.optJSONObject("marks");
                 if(m!=null){java.util.Iterator<String> it=m.keys();
@@ -3068,21 +3118,27 @@ public class MainActivity extends Activity {
             java.util.Iterator<String> it=m.keys();
             while(it.hasNext()){int v=m.optInt(it.next(),-1);
                 if(v==1)abs++;else if(v==2)late++;else if(v==0)pres++;}}
-        LinearLayout ac=card();
+        return new int[]{pres,abs,late};
+    }
+    LinearLayout attendanceStatsSection(boolean animate){
+        LinearLayout wrap=col();
+        wrap.addView(tvRaw(tr("📊 إحصائيات الحضور والغياب")+" — "+termLabel(stuTerm),17,C_TEXT,true));
+        int[] cnt=attStatsCounts();int pres=cnt[0],abs=cnt[1],late=cnt[2];
+        LinearLayout ac=card();ac.setElevation(dp(1));
         ac.addView(tv("📈 الحضور والغياب",16,C_TEXT,true));
         int total=Math.max(1,pres+abs+late);
         LinearLayout donutRow=rowL();
-        DonutView donut=new DonutView((float)pres/total,(float)abs/total);
+        DonutView donut=new DonutView((float)pres/total,(float)abs/total);stuDonut=donut;
         donutRow.addView(donut,new LinearLayout.LayoutParams(iconDp(130,160),iconDp(130,160)));
         LinearLayout legend=col();legend.setPaddingRelative(dp(14),0,0,0);
-        legend.addView(tv("✓ حاضر: "+pres,15,accentText(GREEN),true));
-        legend.addView(tv("× غائب: "+abs,15,accentText(RED),true));
-        legend.addView(tv("⏰ متأخر: "+late,15,accentText(GOLD),true));
+        stuLegendPres=tvRaw(tr("✓ حاضر: ")+pres,15,accentText(GREEN),true);legend.addView(stuLegendPres);
+        stuLegendAbs=tvRaw(tr("× غائب: ")+abs,15,accentText(RED),true);legend.addView(stuLegendAbs);
+        stuLegendLate=tvRaw(tr("⏰ متأخر: ")+late,15,accentText(GOLD),true);legend.addView(stuLegendLate);
         donutRow.addView(legend,new LinearLayout.LayoutParams(0,-2,1));
         ac.addView(donutRow);
-        ac.addView(statBar(tr("✓ حاضر"),pres,total,GREEN,animate));
-        ac.addView(statBar(tr("× غائب"),abs,total,RED,animate));
-        ac.addView(statBar(tr("⏰ متأخر"),late,total,GOLD,animate));
+        stuStatPres=statBar(tr("✓ حاضر"),pres,total,GREEN,animate);ac.addView(stuStatPres);
+        stuStatAbs=statBar(tr("× غائب"),abs,total,RED,animate);ac.addView(stuStatAbs);
+        stuStatLate=statBar(tr("⏰ متأخر"),late,total,GOLD,animate);ac.addView(stuStatLate);
         wrap.addView(ac);
         return wrap;
     }
@@ -3110,9 +3166,21 @@ public class MainActivity extends Activity {
         r.addView(track,new LinearLayout.LayoutParams(0,-2,1));
         TextView v=tvRaw(""+value,13,C_TEXT,true);v.setGravity(Gravity.CENTER);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(36),-2));r.addView(v);
+        r.setTag(new View[]{fill,spacer,v});
         return r;
     }
 
+    /** تحديث شريط إحصائي موجود في مكانه دون إعادة بنائه */
+    void setStatBar(View row,int value,int max){
+        if(!(row.getTag() instanceof View[]))return;
+        View[] t=(View[])row.getTag();
+        int w=Math.max(4,(int)(100f*value/Math.max(1,max)));
+        LinearLayout.LayoutParams fp=(LinearLayout.LayoutParams)t[0].getLayoutParams();
+        LinearLayout.LayoutParams spp=(LinearLayout.LayoutParams)t[1].getLayoutParams();
+        fp.weight=w;spp.weight=100-w;
+        t[0].setLayoutParams(fp);t[1].setLayoutParams(spp);
+        ((TextView)t[2]).setText(""+value);
+    }
     // ===== الدفعة الثانية =====
     String attClass="", attDate="", attSubject="", gradeClass="";
     Map<String,Integer> attMarks=new HashMap<>();
@@ -3847,6 +3915,10 @@ public class MainActivity extends Activity {
             if(sb.length()>0)sb.append("، ");
             sb.append(Lang.day(dow)).append(" ").append(shortDate(e.getKey()));}
         return sb.toString();}
+    final Map<String,List<String>> stuClassStudentsCache=new HashMap<>();
+    final Map<String,String> stuLowerCache=new HashMap<>();
+    org.json.JSONObject stuRecCache; String stuRecCacheKey="";
+    final Map<String,org.json.JSONObject> examRecCache=new HashMap<>();
     TextView stuSummaryText, stuStickyText; LinearLayout stuBarsBox, stuCardsBox, stuAttStatsBox; Button stuUndoBtn;
     List<String> stuStudentsCache=new ArrayList<>();
     final Map<String,View> stuCards=new HashMap<>();
@@ -3855,21 +3927,25 @@ public class MainActivity extends Activity {
         stuBehNoteTexts=new HashMap<>(), stuGradeTexts=new HashMap<>();
     final List<String[]> stuUndoStack=new ArrayList<>();
     List<String> stuLastOrder=new ArrayList<>();
-    void pushUndo(String label){
-        stuUndoStack.add(new String[]{Store.rawString(this,"studentRecords"),
-            Store.rawString(this,"grades"),label,
-            Store.rawString(this,"weeklyGrades"),
-            Store.rawString(this,"examGrades")});
+    void pushUndo(String label){pushUndo(label,-1);}
+    /** which: 0 سجلات الحضور، 1 الأسبوعي، 2 الاختبارات، -1 الكل. لقطة الجزء المتغير فقط تخفف كل ضغطة */
+    void pushUndo(String label,int which){
+        stuUndoStack.add(new String[]{
+            which==-1||which==0?Store.rawString(this,"studentRecords"):null,
+            which==-1?Store.rawString(this,"grades"):null,label,
+            which==-1||which==1?Store.rawString(this,"weeklyGrades"):null,
+            which==-1||which==2?Store.rawString(this,"examGrades"):null});
         while(stuUndoStack.size()>20)stuUndoStack.remove(0);
         if(stuUndoBtn!=null){stuUndoBtn.setEnabled(true);stuUndoBtn.setAlpha(1f);}
     }
     void undoLastStu(){
         if(stuUndoStack.isEmpty()){Toast.makeText(this,tr("لا إجراء للتراجع عنه"),Toast.LENGTH_SHORT).show();return;}
         String[] u=stuUndoStack.remove(stuUndoStack.size()-1);
-        Store.putRawString(this,"studentRecords",u[0]);
-        Store.putRawString(this,"grades",u[1]);
-        if(u.length>3)Store.putRawString(this,"weeklyGrades",u[3]);
-        if(u.length>4)Store.putRawString(this,"examGrades",u[4]);
+        if(u[0]!=null)Store.putRawString(this,"studentRecords",u[0]);
+        if(u[1]!=null)Store.putRawString(this,"grades",u[1]);
+        if(u.length>3&&u[3]!=null)Store.putRawString(this,"weeklyGrades",u[3]);
+        if(u.length>4&&u[4]!=null)Store.putRawString(this,"examGrades",u[4]);
+        stuRecCache=null;examRecCache.clear();
         refreshAllStuCards();refreshStudentSummary();applyStuFilterSort();scheduleWidgetUpdate();
         if(stuUndoBtn!=null){stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
             stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);}
@@ -3914,6 +3990,7 @@ public class MainActivity extends Activity {
     int nextAttMark(int mark){return mark<0?0:mark==0?1:-1;}
     void refreshAllStuCards(){
         org.json.JSONObject rec=studentRecord(false);
+        Map<String,double[]> gradeAggMap=gradeAggMap(stuClass);
         for(String name:stuStudentsCache){
             Button att=stuAttBtns.get(name); if(att!=null)styleAttButton(att,attMark(rec,name),name);
             Button hw=stuHwBtns.get(name); if(hw!=null)styleHwButton(hw,recInt(rec,"homework",name,0));
@@ -3923,7 +4000,7 @@ public class MainActivity extends Activity {
             if(bn!=null){String note=recStr(rec,"behaviorNotes",name);
                 bn.setText(note.isEmpty()?"":tr("ملاحظة السلوك: ")+note);
                 bn.setVisibility(note.isEmpty()?View.GONE:View.VISIBLE);}
-            TextView gt=stuGradeTexts.get(name); if(gt!=null)gt.setText(gradeTextFor(name));
+            TextView gt=stuGradeTexts.get(name); if(gt!=null)gt.setText(gradeTextFor(name,gradeAggMap.get(name)));
         }
     }
     String behText(int v){return v>0?"+"+v:""+v;}
@@ -3932,8 +4009,9 @@ public class MainActivity extends Activity {
         org.json.JSONObject rec=studentRecord(false);
         List<String> order=new ArrayList<>(stuStudentsCache);
         if(stuSort==1)Collections.sort(order,String.CASE_INSENSITIVE_ORDER);
-        else if(stuSort==2)Collections.sort(order,(a,b)->
-            Integer.compare(attMark(rec,b),attMark(rec,a)));
+        else if(stuSort==2){Map<String,Integer> mk=new HashMap<>();
+            for(String n:order)mk.put(n,attMark(rec,n));
+            Collections.sort(order,(a,b)->Integer.compare(mk.get(b),mk.get(a)));}
         else if(stuSort==3)Collections.sort(order,(a,b)->
             Integer.compare(recInt(rec,"participation",b,0),recInt(rec,"participation",a,0)));
         else if(stuSort==4)Collections.sort(order,(a,b)->
@@ -3943,14 +4021,16 @@ public class MainActivity extends Activity {
         String q=stuSearch.trim().toLowerCase(Locale.ROOT);
         for(String name:order){
             View card=stuCards.get(name); if(card==null)continue;
-            boolean show=(q.isEmpty()||name.toLowerCase(Locale.ROOT).contains(q))
+            String low=stuLowerCache.get(name);
+            if(low==null){low=name.toLowerCase(Locale.ROOT);stuLowerCache.put(name,low);}
+            boolean show=(q.isEmpty()||low.contains(q))
                 &&(!stuAbsentOnly||attMark(rec,name)==1);
             card.setVisibility(show?View.VISIBLE:View.GONE);
             if(!sameOrder)stuCardsBox.addView(card);
         }
     }
     void bulkStu(String field,int value,boolean presentOnly,String label){
-        pushUndo(label);
+        pushUndo(label,0);
         org.json.JSONObject rec=studentRecord(true);
         if(field.equals("marks"))try{rec.put("triState",1);}catch(Exception ignored){}
         for(String name:stuStudentsCache){
@@ -3971,7 +4051,7 @@ public class MainActivity extends Activity {
         note.setSingleLine(false);note.setMinLines(3);note.setGravity(Gravity.TOP|Gravity.START);
         dlgBuilder().setTitle(tr("🧭 سلوك — ")+name).setView(form)
             .setPositiveButton(tr("حفظ الملاحظة"),(d,w)->{
-                pushUndo("ملاحظة سلوك");
+                pushUndo("ملاحظة سلوك",0);
                 String v=note.getText().toString().trim();
                 recPutStr(studentRecord(true),"behaviorNotes",name,v);
                 if(noteTv!=null){noteTv.setText(v.isEmpty()?"":tr("ملاحظة السلوك: ")+v);
@@ -3981,7 +4061,21 @@ public class MainActivity extends Activity {
     }
     final Runnable widgetUpdateRun=()->WidgetCommon.updateAll(this);
     void scheduleWidgetUpdate(){ticker.removeCallbacks(widgetUpdateRun);ticker.postDelayed(widgetUpdateRun,700);}
-    String gradeTextFor(String name){double[] g=studentGradeAgg(stuClass,name);
+    Map<String,double[]> gradeAggMap(String cls){
+        Map<String,double[]> out=new HashMap<>();
+        org.json.JSONArray a=Store.jsonArray(this,"grades");
+        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
+            if(!o.optString("class").equals(cls))continue;
+            org.json.JSONObject sc=o.optJSONObject("scores");if(sc==null)continue;
+            double max=o.optDouble("max",10);if(max<=0)continue;
+            java.util.Iterator<String> it=sc.keys();
+            while(it.hasNext()){String n=it.next();double[] g=out.get(n);
+                if(g==null){g=new double[]{-1,0,-1,0};out.put(n,g);}
+                double sum=(g[1]==0?0:g[0]*g[1])+100*sc.optDouble(n,0)/max;
+                g[1]++;g[0]=sum/g[1];g[2]=sc.optDouble(n,0);g[3]=max;}}
+        return out;}
+    String gradeTextFor(String name){return gradeTextFor(name,studentGradeAgg(stuClass,name));}
+    String gradeTextFor(String name,double[] g){if(g==null)g=new double[]{-1,0,-1,0};
         return g[1]==0?tr("لا درجات اختبار بعد")
             :tr("آخر اختبار ")+trimNum(g[2])+"/"+trimNum(g[3])+tr("  •  المتوسط ")
              +String.format(Locale.US,"%.1f%%",g[0])+" ("+(int)g[1]+tr(" اختبار")+")";}
@@ -4005,19 +4099,37 @@ public class MainActivity extends Activity {
         if(stuStickyText!=null)stuStickyText.setText(
             stuClass+"  •  "+tr("سُجّل ")+recorded+tr(" من ")+stuStudentsCache.size()
             +"  •  ✓ "+present+"  •  × "+absent+"  •  — "+notRec);
-        stuBarsBox.removeAllViews();
-        stuBarsBox.addView(statBar(tr("✓ حاضر"),present,Math.max(1,stuStudentsCache.size()),GREEN,false));
-        stuBarsBox.addView(statBar(tr("× غائب"),absent,Math.max(1,stuStudentsCache.size()),RED,false));
-        stuBarsBox.addView(statBar(tr("— غير مسجل"),notRec,Math.max(1,stuStudentsCache.size()),
-            dark?Color.rgb(148,163,184):Color.rgb(100,116,139),false));
+        int tot=Math.max(1,stuStudentsCache.size());
+        if(stuBarsBox.getChildCount()!=3){
+            stuBarsBox.removeAllViews();
+            stuBarsBox.addView(statBar(tr("✓ حاضر"),present,tot,GREEN,false));
+            stuBarsBox.addView(statBar(tr("× غائب"),absent,tot,RED,false));
+            stuBarsBox.addView(statBar(tr("— غير مسجل"),notRec,tot,
+                dark?Color.rgb(148,163,184):Color.rgb(100,116,139),false));
+        }else{
+            setStatBar(stuBarsBox.getChildAt(0),present,tot);
+            setStatBar(stuBarsBox.getChildAt(1),absent,tot);
+            setStatBar(stuBarsBox.getChildAt(2),notRec,tot);
+        }
         if(stuAttStatsBox!=null&&stuAttStatsBox.getParent()!=null){
-            ticker.removeCallbacks(attStatsRun);ticker.postDelayed(attStatsRun,450);
+            ticker.removeCallbacks(attStatsRun);ticker.postDelayed(attStatsRun,1100);
         }
     }
     final Runnable attStatsRun=()->{
-        if(stuAttStatsBox!=null&&stuAttStatsBox.getParent()!=null){
+        if(stuAttStatsBox==null||stuAttStatsBox.getParent()==null||tab!=4)return;
+        if(stuAttStatsBox.getChildCount()==0||stuDonut==null||stuDonut.getParent()==null){
             stuAttStatsBox.removeAllViews();
-            stuAttStatsBox.addView(attendanceStatsSection(false));}};
+            stuAttStatsBox.addView(attendanceStatsSection(false));return;}
+        // تحديث الأرقام والدائرة في مكانها دون إعادة بناء القسم
+        int[] cnt=attStatsCounts();int total=Math.max(1,cnt[0]+cnt[1]+cnt[2]);
+        stuDonut.presentFrac=(float)cnt[0]/total;stuDonut.absentFrac=(float)cnt[1]/total;
+        stuDonut.anim=1f;stuDonut.invalidate();
+        if(stuLegendPres!=null)stuLegendPres.setText(tr("✓ حاضر: ")+cnt[0]);
+        if(stuLegendAbs!=null)stuLegendAbs.setText(tr("× غائب: ")+cnt[1]);
+        if(stuLegendLate!=null)stuLegendLate.setText(tr("⏰ متأخر: ")+cnt[2]);
+        if(stuStatPres!=null)setStatBar(stuStatPres,cnt[0],total);
+        if(stuStatAbs!=null)setStatBar(stuStatAbs,cnt[1],total);
+        if(stuStatLate!=null)setStatBar(stuStatLate,cnt[2],total);};
     final Map<String,TextView> stuAttStatusTexts=new HashMap<>();
     void styleAttButton(Button att,int mark,String name){
         att.setText(mark==1?"×":mark==0?"✓":"—");
@@ -4033,12 +4145,14 @@ public class MainActivity extends Activity {
     void styleHwButton(Button hwb,int hw){hwb.setText(tr(hw==1?"الواجب ✓":hw==2?"الواجب ×":"الواجب —"));
         hwb.setBackground(round(hw==1?GREEN:hw==2?RED:C_MUTED,12));}
     org.json.JSONObject studentRecord(boolean create){
+        String key=stuClass+"|"+stuSubject+"|"+stuDate;
+        if(stuRecCache!=null&&key.equals(stuRecCacheKey))return stuRecCache;
         org.json.JSONArray a=Store.jsonArray(this,"studentRecords");
         if(stuAttWeek<1)stuAttWeek=Store.attWeek(this);
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
             if(o!=null&&o.optString("class").equals(stuClass)
                &&o.optString("subject").equals(stuSubject)
-               &&o.optString("date").equals(stuDate)) return o;}
+               &&o.optString("date").equals(stuDate)){stuRecCache=o;stuRecCacheKey=key;return o;}}
         if(!create) return null;
         org.json.JSONObject o=new org.json.JSONObject();
         try{o.put("id",System.currentTimeMillis());o.put("date",stuDate);
@@ -4047,6 +4161,7 @@ public class MainActivity extends Activity {
             o.put("participation",new org.json.JSONObject());o.put("homework",new org.json.JSONObject());}
         catch(Exception ignored){}
         a.put(o);Store.putJsonArray(this,"studentRecords",a);
+        stuRecCache=o;stuRecCacheKey=key;
         return o;
     }
     void saveStudentRecord(org.json.JSONObject rec){
@@ -4129,6 +4244,7 @@ public class MainActivity extends Activity {
     }
     void showStudentsTab(){
         hideStuActionBar();
+        stuRecCache=null;examRecCache.clear();stuClassStudentsCache.clear();
         ScrollView stuScroll=page();
         LinearLayout body=bodyOf(stuScroll);
         if(!Store.academicReady(this)){
@@ -4334,10 +4450,15 @@ public class MainActivity extends Activity {
         sum.addView(stuBarsBox);
         sum.addView(reportRow(0));
         body.addView(sum);
-        body.addView(repeatedAbsenceBanner(students));
-        stuAttStatsBox=col();
-        stuAttStatsBox.addView(attendanceStatsSection(true));
-        body.addView(stuAttStatsBox);
+        // الأقسام الثقيلة (تنبيه الغياب المتكرر + الإحصائيات) تُبنى بعد أول إطار حتى يفتح التبويب فورًا
+        LinearLayout bannerBox=col();body.addView(bannerBox);
+        stuAttStatsBox=col();body.addView(stuAttStatsBox);
+        final int deferToken=stuBuildToken+1;
+        ticker.postDelayed(()->{
+            if(tab!=4||bannerBox.getParent()==null)return;
+            bannerBox.addView(repeatedAbsenceBanner(students));
+            ticker.removeCallbacks(attStatsRun);ticker.postDelayed(attStatsRun,60);
+        },180);
         // شريط إجراءات لاصق خارج التمرير: عدّاد التسجيل + الكل حاضر/الغائبون/التقرير/البحث
         final Button barAbsent=stuBarBtn(stuAbsentOnly?"الكل":"× الغائبون فقط",RED,()->{
             stuAbsentOnly=!stuAbsentOnly;applyStuFilterSort();showTabInPlace();});
@@ -4347,14 +4468,14 @@ public class MainActivity extends Activity {
             stuBarBtn("📋 التقرير",PURPLE,()->sectionReportDialog(0)),
             stuBarBtn("🔍 بحث",TEAL,()->focusStuSearch())});
         stuCardsBox=col();body.addView(stuCardsBox);
-        int idx=0;
-        for(String n:students){
-            idx++;
-            final String name=n;
+        refreshStudentSummary();
+        buildStuCardsChunked(students.size(),i->{
+            int idx=i+1;
+            final String name=students.get(i);final String n=name;
             int mark=attMark(rec,n);
             int p=recInt(rec,"participation",n,0);
             int hw=recInt(rec,"homework",n,0);
-            LinearLayout card=card();
+            LinearLayout card=card();card.setElevation(dp(1));
             if(name.equals(stuFocus)) card.setBackground(roundStroke(dark?Color.rgb(10,46,38):Color.rgb(209,250,229),22,GREEN));
             LinearLayout row=rowL();
             LinearLayout texts=col();
@@ -4369,19 +4490,24 @@ public class MainActivity extends Activity {
             att.setTypeface(null,Typeface.BOLD);att.setTextColor(Color.WHITE);
             styleAttButton(att,mark,name);
             att.setLayoutParams(new LinearLayout.LayoutParams(dp(64),dp(56)));
-            att.setOnClickListener(v->{haptic(v);pushUndo("حضور وغياب");
+            att.setOnClickListener(v->{haptic(v);pushUndo("حضور وغياب",0);
                 org.json.JSONObject rr=studentRecord(true);
                 int nm=nextAttMark(attMark(rr,name));
-                attPut(rr,name,nm);styleAttButton(att,nm,name);refreshStudentSummary();applyStuFilterSort();
-                if(nm==1)checkRepeatedAbsence(name);});
+                attPut(rr,name,nm);styleAttButton(att,nm,name);refreshStudentSummary();
+                if(stuAbsentOnly||stuSort==2)applyStuFilterSort();
+                if(nm==1)ticker.postDelayed(()->checkRepeatedAbsence(name),350);});
             row.addView(att);
             card.addView(row);
             attachSwipe(card,name,att);
             stuCards.put(name,card);stuAttBtns.put(name,att);
             stuBehNoteTexts.put(name,behNoteTv);stuGradeTexts.put(name,gradeTv);
+            String q0=stuSearch.trim().toLowerCase(Locale.ROOT);
+            String low0=stuLowerCache.get(name);
+            if(low0==null){low0=name.toLowerCase(Locale.ROOT);stuLowerCache.put(name,low0);}
+            if((!q0.isEmpty()&&!low0.contains(q0))||(stuAbsentOnly&&mark!=1))
+                card.setVisibility(View.GONE);
             stuCardsBox.addView(card);
-        }
-        applyStuFilterSort();refreshStudentSummary();
+        },()->{applyStuFilterSort();refreshStudentSummary();});
     }
 
     // ===== أقسام الطلاب الثلاثة: حضور / أسبوعي من ٥ / اختبارات =====
@@ -4477,13 +4603,13 @@ public class MainActivity extends Activity {
                     dlgBuilder().setTitle(tr("حذف الملاحظة"))
                         .setMessage(tr("هل تريد حذف ملاحظة ")+name+tr(" في الأسبوع ")+stuWeek+"؟")
                         .setPositiveButton(tr("نعم، احذف"),(d2,w2)->{
-                            pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,"");
+                            pushUndo("ملاحظة أسبوعية",1);weeklyNotePut(name,"");
                             refreshWeeklyNoteUi(name,noteTv,noteBtn);
                             Toast.makeText(this,tr("حُذفت الملاحظة"),Toast.LENGTH_SHORT).show();})
                         .setNegativeButton(tr("إلغاء"),null).show();
                     return;
                 }
-                pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,v);
+                pushUndo("ملاحظة أسبوعية",1);weeklyNotePut(name,v);
                 refreshWeeklyNoteUi(name,noteTv,noteBtn);
                 Toast.makeText(this,tr("حُفظت الملاحظة")+" ✓",Toast.LENGTH_SHORT).show();})
             .setNegativeButton(tr("إلغاء"),null);
@@ -4491,7 +4617,7 @@ public class MainActivity extends Activity {
             dlgBuilder().setTitle(tr("حذف الملاحظة"))
                 .setMessage(tr("هل تريد حذف ملاحظة ")+name+tr(" في الأسبوع ")+stuWeek+"؟")
                 .setPositiveButton(tr("نعم، احذف"),(d2,w2)->{
-                    pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,"");
+                    pushUndo("ملاحظة أسبوعية",1);weeklyNotePut(name,"");
                     refreshWeeklyNoteUi(name,noteTv,noteBtn);
                     Toast.makeText(this,tr("حُذفت الملاحظة"),Toast.LENGTH_SHORT).show();})
                 .setNegativeButton(tr("إلغاء"),null).show();});
@@ -4504,15 +4630,19 @@ public class MainActivity extends Activity {
         if(noteBtn!=null)noteBtn.setText(tr(v.isEmpty()?"📝 إضافة ملاحظة عن الطالب":"✏ تعديل الملاحظة"));
     }
     org.json.JSONObject examRecord(int term,int mid,boolean create){
+        String key=stuClass+"|"+term+"|"+mid;
+        org.json.JSONObject hit=examRecCache.get(key);if(hit!=null)return hit;
         org.json.JSONArray a=Store.jsonArray(this,"examGrades");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
-            if(o!=null&&o.optString("class").equals(stuClass)&&o.optInt("term")==term&&o.optInt("midterm")==mid)return o;}
+            if(o!=null&&o.optString("class").equals(stuClass)&&o.optInt("term")==term&&o.optInt("midterm")==mid){
+                examRecCache.put(key,o);return o;}}
         if(!create)return null;
         org.json.JSONObject o=new org.json.JSONObject();
         try{o.put("id",System.currentTimeMillis()+term*10+mid);o.put("class",stuClass);
             o.put("term",term);o.put("midterm",mid);o.put("quizMax",20);o.put("finalMax",40);
             o.put("scores",new org.json.JSONObject());}catch(Exception ignored){}
-        a.put(o);Store.putJsonArray(this,"examGrades",a);return o;
+        a.put(o);Store.putJsonArray(this,"examGrades",a);
+        examRecCache.put(key,o);return o;
     }
     void saveExam(org.json.JSONObject rec){
         org.json.JSONArray a=Store.jsonArray(this,"examGrades");
@@ -4640,7 +4770,7 @@ public class MainActivity extends Activity {
         return wrap;
     }
     void bulkWeeklyAll5(List<String> students){
-        pushUndo("درجات أسبوعية");
+        pushUndo("درجات أسبوعية",1);
         org.json.JSONObject wr=weeklyRecord(true);
         try{org.json.JSONObject sc=wr.optJSONObject("scores");
             if(sc==null){sc=new org.json.JSONObject();wr.put("scores",sc);}
@@ -4682,13 +4812,12 @@ public class MainActivity extends Activity {
         String[] labels={"🧭 السلوك","🙋 المشاركة","📚 الواجب"};
         String[] fields={"behavior","participation","homework"};
         final org.json.JSONObject wkRec=weeklyRecord(false);
-        int idx=0;
-        for(String n:students){
-            idx++;final String name=n;
-            LinearLayout card=card();
+        buildStuCardsChunked(students.size(),i->{
+            int idx=i+1;final String name=students.get(i);final String n=name;
+            LinearLayout card=card();card.setElevation(dp(1));
             LinearLayout top=rowL();
             {TextView nm=tvRaw(idx+". "+n,17,C_TEXT,true);nm.setSingleLine(false);top.addView(nm,new LinearLayout.LayoutParams(0,-2,1));}
-            int[] sc0=weeklyScores(wkRec,n);
+            final int[] sc0=weeklyScores(wkRec,name);
             TextView total=tvRaw((sc0[0]+sc0[1]+sc0[2])+"/15",16,statusColorScore(sc0[0]+sc0[1]+sc0[2],15),true);
             top.addView(total);top.addView(studentReportBtn(name));
             Button expandW=ghostBtn("التفاصيل ▾",PURPLE);
@@ -4708,16 +4837,17 @@ public class MainActivity extends Activity {
                 Button plus=ghostBtn("＋",GREEN);plus.setTextSize(18*fontScale);
                 {LinearLayout.LayoutParams pp2=new LinearLayout.LayoutParams(dp(56),dp(50));
                  pp2.setMargins(dp(4),dp(5),dp(4),dp(5));plus.setLayoutParams(pp2);}
-                minus.setOnClickListener(v->{pushUndo("درجات أسبوعية");
-                    int nv=Math.max(0,weeklyScores(name)[field.equals("behavior")?0:field.equals("participation")?1:2]-1);
+                final int fi=field.equals("behavior")?0:field.equals("participation")?1:2;
+                minus.setOnClickListener(v->{pushUndo("درجات أسبوعية",1);
+                    int nv=Math.max(0,sc0[fi]-1);sc0[fi]=nv;
                     weeklyPut(name,field,nv);val.setText(nv+"/5");val.setTextColor(statusColorScore(nv,5));
-                    int[] s2=weeklyScores(name);total.setText((s2[0]+s2[1]+s2[2])+"/15");
-                    total.setTextColor(statusColorScore(s2[0]+s2[1]+s2[2],15));});
-                plus.setOnClickListener(v->{haptic(v);pushUndo("درجات أسبوعية");
-                    int nv=Math.min(5,weeklyScores(name)[field.equals("behavior")?0:field.equals("participation")?1:2]+1);
+                    total.setText((sc0[0]+sc0[1]+sc0[2])+"/15");
+                    total.setTextColor(statusColorScore(sc0[0]+sc0[1]+sc0[2],15));});
+                plus.setOnClickListener(v->{haptic(v);pushUndo("درجات أسبوعية",1);
+                    int nv=Math.min(5,sc0[fi]+1);sc0[fi]=nv;
                     weeklyPut(name,field,nv);val.setText(nv+"/5");val.setTextColor(statusColorScore(nv,5));
-                    int[] s2=weeklyScores(name);total.setText((s2[0]+s2[1]+s2[2])+"/15");
-                    total.setTextColor(statusColorScore(s2[0]+s2[1]+s2[2],15));});
+                    total.setText((sc0[0]+sc0[1]+sc0[2])+"/15");
+                    total.setTextColor(statusColorScore(sc0[0]+sc0[1]+sc0[2],15));});
                 val.setTextColor(statusColorScore(sc0[field.equals("behavior")?0:field.equals("participation")?1:2],5));
                 row.addView(minus);row.addView(val);row.addView(plus);
                 detailsW.addView(row);
@@ -4741,9 +4871,11 @@ public class MainActivity extends Activity {
                 detailsW.setVisibility(open?View.VISIBLE:View.GONE);
                 expandW.setText(tr(open?"إخفاء ▴":"التفاصيل ▾"));});
             top.setOnClickListener(v->expandW.performClick());
-            wkCards.add(card);wkNames.add(n);
+            wkCards.add(card);wkNames.add(name);
+            String q1=wkSearch.getText().toString().trim().toLowerCase(Locale.US);
+            if(!q1.isEmpty()&&!name.toLowerCase(Locale.US).contains(q1))card.setVisibility(View.GONE);
             body.addView(card);
-        }
+        },null);
     }
     void showExamSection(LinearLayout body,List<String> students){
         LinearLayout head=card();
@@ -4788,10 +4920,9 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence a,int b,int c,int d){}});
         String[] labels={"كويز ١ /٢٠","كويز ٢ /٢٠","الاختبار النهائي /٤٠"};
         String[] fields={"quiz1","quiz2","final"};
-        int idx=0;
-        for(String n:students){
-            idx++;final String name=n;
-            LinearLayout card=card();
+        buildStuCardsChunked(students.size(),i->{
+            int idx=i+1;final String name=students.get(i);final String n=name;
+            LinearLayout card=card();card.setElevation(dp(1));
             LinearLayout topE=rowL();
             {TextView nm=tvRaw(idx+". "+n,17,C_TEXT,true);nm.setSingleLine(false);topE.addView(nm,new LinearLayout.LayoutParams(0,-2,1));}
             topE.addView(studentReportBtn(name));
@@ -4833,9 +4964,11 @@ public class MainActivity extends Activity {
                 detailsE.setVisibility(open?View.VISIBLE:View.GONE);
                 expandE.setText(tr(open?"إخفاء ▴":"التفاصيل ▾"));});
             topE.setOnClickListener(v->expandE.performClick());
-            exCards.add(card);exNames.add(n);
+            exCards.add(card);exNames.add(name);
+            String q2=exSearch.getText().toString().trim().toLowerCase(Locale.US);
+            if(!q2.isEmpty()&&!name.toLowerCase(Locale.US).contains(q2))card.setVisibility(View.GONE);
             body.addView(card);
-        }
+        },null);
     }
     String examCardSummary(String name){
         double mid=midtermAvg(name,stuTerm,stuMidterm);
@@ -4863,12 +4996,13 @@ public class MainActivity extends Activity {
                 boolean was=swiping[0];swiping[0]=false;
                 v.animate().translationX(0).alpha(1f).setDuration(180).start();
                 if(was&&Math.abs(dx)>dp(64)){
-                    haptic(v);pushUndo("حضور وغياب");
+                    haptic(v);pushUndo("حضور وغياب",0);
                     org.json.JSONObject rr=studentRecord(true);
                     int nm=dx>0?0:1;
-                    attPut(rr,name,nm);styleAttButton(att,nm,name);refreshStudentSummary();applyStuFilterSort();
+                    attPut(rr,name,nm);styleAttButton(att,nm,name);refreshStudentSummary();
+                    if(stuAbsentOnly||stuSort==2)applyStuFilterSort();
                     Toast.makeText(this,name+(dx>0?tr(" ✓ حاضر"):tr(" × غائب")),Toast.LENGTH_SHORT).show();
-                    if(nm==1)checkRepeatedAbsence(name);
+                    if(nm==1)ticker.postDelayed(()->checkRepeatedAbsence(name),350);
                     return true;
                 }
                 return was;}
@@ -5409,7 +5543,7 @@ void importStudentNamesExcel(Uri uri){
                 try{sc=Double.parseDouble(score.getText().toString().trim());}catch(Exception ignored){}
                 if(t.isEmpty()||max<=0||sc<0){
                     Toast.makeText(this,tr("اكتب اسم الاختبار والدرجة الكاملة ودرجة الطالب"),Toast.LENGTH_LONG).show();return;}
-                pushUndo("درجة اختبار");
+                pushUndo("درجة اختبار",2);
                 try{
                     org.json.JSONObject o=new org.json.JSONObject();
                     o.put("id",System.currentTimeMillis());o.put("date",stuDate);
@@ -5484,7 +5618,7 @@ void importStudentNamesExcel(Uri uri){
         Runnable saveCur=()->{
             if(buf[0].isEmpty())return;
             try{double v=Double.parseDouble(buf[0]);
-                pushUndo("درجات الاختبارات");
+                pushUndo("درجات الاختبارات",2);
                 examPut(students.get(idx[0]),fields[fld[0]],v);}catch(Exception ignored){}};
         prevB.setOnClickListener(v->{if(idx[0]>0){saveCur.run();idx[0]--;buf[0]="";
             dispRef.setText("—");refreshQuick(who,fBtns,idx,fld,buf,students,fields,labels);}});
