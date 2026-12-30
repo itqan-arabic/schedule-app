@@ -543,14 +543,14 @@ public class MainActivity extends Activity {
         GradientDrawable headerBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc);
         headerBg.setCornerRadii(new float[]{0,0,0,0,dp(30),dp(30),dp(30),dp(30)});
         header.setBackground(headerBg);
-        header.setPadding(dp(isTablet()?28:16),dp(14),dp(isTablet()?28:16),dp(14));header.setElevation(dp(6));
+        header.setPadding(dp(isTablet()?24:12),dp(8),dp(isTablet()?24:12),dp(8));header.setElevation(dp(6));
         // بلا أيقونة جدول بجانب العنوان (طلب Sky): العنوان وحده في سطر واحد
         LinearLayout titles=col();
-        TextView headerTitle=tv("جدول المدرسة",isTablet()?24:21,Color.WHITE,true);
+        TextView headerTitle=tv("جدول المدرسة",isTablet()?22:19,Color.WHITE,true);
         headerTitle.setSingleLine(true);
         titles.addView(headerTitle);
-        headerSub=tv("",12,Color.argb(225,255,255,255),false);
-        headerSub.setMaxLines(2);headerSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        headerSub=tv("",11,Color.argb(225,255,255,255),false);
+        headerSub.setMaxLines(1);headerSub.setSingleLine(true);headerSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titles.addView(headerSub);
         header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
         // زر إجراءات القسم المدمج في الشريط العلوي (حضور/انضباط/اختبارات فقط):
@@ -561,7 +561,7 @@ public class MainActivity extends Activity {
         stuActionsBtn.setBackground(round(Color.argb(60,255,255,255),14));stuActionsBtn.setAllCaps(false);
         stuActionsBtn.setPadding(0,0,0,0);
         stuActionsBtn.setContentDescription(tr("إجراءات القسم"));
-        LinearLayout.LayoutParams abp=new LinearLayout.LayoutParams(dp(46),dp(44));
+        LinearLayout.LayoutParams abp=new LinearLayout.LayoutParams(dp(42),dp(40));
         abp.setMarginEnd(dp(6));stuActionsBtn.setLayoutParams(abp);
         stuActionsBtn.setVisibility(View.GONE);
         stuActionsBtn.setOnClickListener(v->{haptic(v);
@@ -573,7 +573,7 @@ public class MainActivity extends Activity {
         searchBtn.setBackground(round(Color.argb(60,255,255,255),14));searchBtn.setAllCaps(false);
         searchBtn.setPadding(0,0,0,0);
         searchBtn.setContentDescription(tr("🔎 بحث شامل"));
-        LinearLayout.LayoutParams sbp=new LinearLayout.LayoutParams(dp(46),dp(44));
+        LinearLayout.LayoutParams sbp=new LinearLayout.LayoutParams(dp(42),dp(40));
         sbp.setMarginEnd(dp(6));searchBtn.setLayoutParams(sbp);
         searchBtn.setOnClickListener(v->{haptic(v);globalSearchDialog();});
         header.addView(searchBtn);
@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
         langBtn.setBackground(round(Color.argb(60,255,255,255),14));langBtn.setAllCaps(false);
         langBtn.setPadding(0,0,0,0);
         langBtn.setContentDescription(Lang.en?"Language: English":"اللغة: العربية");
-        LinearLayout.LayoutParams lbp=new LinearLayout.LayoutParams(dp(46),dp(44));
+        LinearLayout.LayoutParams lbp=new LinearLayout.LayoutParams(dp(42),dp(40));
         lbp.setMarginEnd(dp(6));langBtn.setLayoutParams(lbp);
         langBtn.setOnClickListener(v->{Lang.set(this,!Lang.en);rebuildInPlace();});
         header.addView(langBtn);
@@ -594,7 +594,7 @@ public class MainActivity extends Activity {
         theme.setBackground(round(Color.argb(60,255,255,255),14));theme.setAllCaps(false);
         theme.setPadding(0,0,0,0);
         theme.setContentDescription(dark?tr("الوضع النهاري"):tr("الوضع الليلي"));
-        theme.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(44)));
+        theme.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(40)));
         theme.setOnClickListener(v->{Store.setDark(this,!dark);rebuildInPlace();});
         header.addView(theme);
         root.addView(header);
@@ -644,6 +644,8 @@ public class MainActivity extends Activity {
                 updateBadge=dot;dot.setVisibility(Updater.updateAvailable(this)?View.VISIBLE:View.GONE);
                 item.addView(wrap,new LinearLayout.LayoutParams(iconDp(33,40),iconDp(27,34)));
             }else item.addView(icon,new LinearLayout.LayoutParams(iconDp(27,34),iconDp(27,34)));
+            if(sel){TextView navLab=tv(labels[i],10,Color.WHITE,true);navLab.setSingleLine(true);
+                navLab.setGravity(Gravity.CENTER);item.addView(navLab);}
             item.setContentDescription(tr(labels[i]));
             item.setOnClickListener(v->{haptic(v);switchTab(idx);});
             LinearLayout.LayoutParams nip=new LinearLayout.LayoutParams(0,-2,1);
@@ -691,7 +693,7 @@ public class MainActivity extends Activity {
         String[] tabNames={"لوحة اليوم في لمحة","جداول الفصول والطلاب","جداول المعلمين","إشراف بوابة المدرسة","حضور وغياب الطلاب","تقارير انضباط الصف وملاحظات المعلم","اختبارات الطلاب ودرجاتهم","الإعدادات وأسماء الطلاب"};
         long now=System.currentTimeMillis();
         if(cachedDutyCount<0||now-cachedDutyAt>3000){cachedDutyCount=Store.loadDuties(this).size();cachedDutyAt=now;}
-        headerSub.setText(tr(tabNames[tab]+"  •  "+entries.size()+" حصة  •  "+cachedDutyCount+" مهمة إشراف"));
+        headerSub.setText(tr(tabNames[tab]));
     }
     ScrollView page(){
         soundBtnRows.clear();themeCells.clear();themeCellLabels.clear();
@@ -919,6 +921,7 @@ public class MainActivity extends Activity {
         hero.addView(tv(todayCount+" حصة اليوم",15,Color.WHITE,true));
         hero.addView(tvRaw(weekStatusText(),15,Color.WHITE,true));
         body.addView(hero);
+        LinearLayout examDay=examDayCard();if(examDay!=null)body.addView(examDay);
         // البحث الشامل صار أيقونة 🔍 في الشريط العلوي
         // 2) أقسام البرنامج
         body.addView(sectionTitle("أقسام التطبيق"));
@@ -1450,8 +1453,11 @@ public class MainActivity extends Activity {
         if(stuClass.isEmpty()&&!cls.isEmpty())stuClass=cls.get(0);
         c.addView(tv("أضف أسماء الطلاب هنا لكل فصل (كتابة أو استيراد)، وستظهر تلقائيًا في تبويبات الحضور والغياب وتقارير الانضباط واختبارات الطلاب.",13,C_MUTED,false));
         LinearLayout r=rowL();
-        r.addView(tv("الفصل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-        r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}));
+        r.addView(tv("🏫 اختر الفصل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+        if(cls.isEmpty())r.addView(tv("لا فصول بعد — أضفها من الإعدادات",13,C_MUTED,false));
+        else r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}),
+            new LinearLayout.LayoutParams(0,-2,2));
+        c.addView(r);
         c.addView(r);
         c.addView(tv("أسماء الطلاب والفصول تُضاف وتُدار من الإعدادات 👥",12,C_MUTED,false));
         int count=(stuClass.isEmpty()||stuClass.equals("—"))?0:Store.students(this,stuClass).size();
@@ -2897,6 +2903,53 @@ public class MainActivity extends Activity {
         }catch(Exception e){Toast.makeText(this,tr("تعذّر تصدير كل الجداول"),Toast.LENGTH_LONG).show();}
     }
 
+    /** وضع يوم الامتحان: بطاقة مركزة في الرئيسية يوم وجود اختبار */
+    LinearLayout examDayCard(){
+        String today=todayStr();org.json.JSONArray evs=Store.jsonArray(this,"events");
+        List<org.json.JSONObject> exams=new ArrayList<>();
+        for(int i=0;i<evs.length();i++){org.json.JSONObject o=evs.optJSONObject(i);
+            if(o!=null&&"اختبار".equals(o.optString("kind"))
+                &&o.optString("date").compareTo(today)<=0
+                &&o.optString("endDate",o.optString("date")).compareTo(today)>=0)exams.add(o);}
+        if(exams.isEmpty())return null;
+        LinearLayout c=col();c.setBackground(grad(Color.rgb(154,52,18),ORANGE));
+        c.setElevation(dp(6));c.setPadding(dp(18),dp(14),dp(18),dp(14));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,0,0,dp(12));c.setLayoutParams(lp);
+        c.addView(tv("📝 وضع يوم الامتحان",20,Color.WHITE,true));
+        for(org.json.JSONObject o:exams){
+            c.addView(tvRaw("📝 "+tr(o.optString("title"))
+                +(o.optString("notes").isEmpty()?"":"  •  "+tr(o.optString("notes"))),15,Color.WHITE,true));}
+        int ti=todayIndex();String me=Store.myTeacher(this);
+        if(ti>=0)for(Store.Entry e:entries)if(e.day==ti&&(me.isEmpty()||me.equalsIgnoreCase(e.teacher.trim())))
+            c.addView(tvRaw("🕐 "+subjectName(e.subject)+" — "+e.classes+"  •  "
+                +Store.fmt(e.start)+"–"+Store.fmt(e.end),14,Color.argb(240,255,255,255),false));
+        Button att=new Button(this);att.setText(tr("✓ قائمة حضور اليوم"));
+        att.setTextColor(Color.rgb(154,52,18));att.setTypeface(null,Typeface.BOLD);att.setAllCaps(false);
+        att.setBackground(round(Color.WHITE,16));att.setLayoutParams(fullW(50));
+        att.setOnClickListener(v->{haptic(v);stuDate=todayStr();
+            stuAttWeek=Store.weekOfDate(this,stuDate);switchTab(4);});
+        c.addView(att);
+        Button grades=new Button(this);grades.setText(tr("📝 درجات الاختبارات"));
+        grades.setTextColor(Color.WHITE);grades.setTypeface(null,Typeface.BOLD);grades.setAllCaps(false);
+        grades.setBackground(round(Color.argb(70,255,255,255),16));grades.setLayoutParams(fullW(50));
+        grades.setOnClickListener(v->{haptic(v);switchTab(6);});
+        c.addView(grades);
+        return c;
+    }
+    /** مشاركة تقرير الطالب واتساب مباشرة كصورة مع النص */
+    void shareReportWhatsApp(Bitmap bmp,String baseName,String text){
+        Uri uri=saveImageToGallery(bmp,baseName,false,"مشاركة تقرير الطالب");
+        if(uri==null)return;
+        Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/png");
+        i.putExtra(Intent.EXTRA_STREAM,uri);i.putExtra(Intent.EXTRA_TEXT,text);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setPackage("com.whatsapp");
+        try{startActivity(i);}
+        catch(Exception e){i.setPackage(null);
+            try{startActivity(Intent.createChooser(i,tr("💬 مشاركة التقرير واتساب")));}
+            catch(Exception e2){Toast.makeText(this,tr("واتساب غير مثبت على هذا الجهاز"),Toast.LENGTH_LONG).show();}}
+    }
     // ===== 1) شاشة اليوم: الحالية/القادمة مع عدّاد =====
     LinearLayout nowNextCard(int ti){
         List<Store.Entry> todays=new ArrayList<>();
@@ -2920,8 +2973,28 @@ public class MainActivity extends Activity {
         c.addView(tv(current!=null?"● الحصة الحالية الآن":"⏳ الحصة القادمة",13,Color.rgb(191,219,254),true));
         c.addView(tvRaw(subjectName(show.subject)+" — "+show.classes,23,Color.WHITE,true));
         c.addView(tvRaw(dispTeacher(show.teacher)+"  •  "+Store.fmt(show.start)+" – "+Store.fmt(show.end),15,Color.rgb(224,242,254),false));
-        int mins=current!=null?show.end-nowMin:show.start-nowMin;
-        c.addView(tv(current!=null?"تنتهي بعد "+mins+" دقيقة":"تبدأ بعد "+mins+" دقيقة",16,Color.WHITE,true));
+        final boolean isCur=current!=null;
+        final TextView countTv=tv("",16,Color.WHITE,true);c.addView(countTv);
+        final Runnable[] tick=new Runnable[1];
+        tick[0]=()->{if(!countTv.isAttachedToWindow())return;
+            Calendar n2=Calendar.getInstance();
+            int targetMin=isCur?show.end:show.start;
+            long diff=(targetMin*60L-(n2.get(Calendar.HOUR_OF_DAY)*3600L+n2.get(Calendar.MINUTE)*60L+n2.get(Calendar.SECOND)));
+            if(diff<0)diff=0;
+            countTv.setText(tr(isCur?"⏱ تنتهي بعد ":"⏱ تبدأ بعد ")
+                +String.format(Locale.US,"%d:%02d:%02d",diff/3600,(diff%3600)/60,diff%60));
+            countTv.postDelayed(tick[0],1000);};
+        countTv.post(tick[0]);
+        Button attBtn=new Button(this);attBtn.setText(tr("✓ سجّل حضور الفصل"));
+        attBtn.setTextColor(Color.rgb(6,78,59));attBtn.setTypeface(null,Typeface.BOLD);attBtn.setAllCaps(false);
+        attBtn.setBackground(round(Color.WHITE,16));attBtn.setLayoutParams(fullW(50));
+        attBtn.setOnClickListener(v->{haptic(v);
+            for(String cl:classSet(show.classes))if(classesList().contains(cl)){stuClass=cl;break;}
+            stuDate=todayStr();stuAttWeek=Store.weekOfDate(this,stuDate);
+            Calendar tc2=Store.parseDate(stuDate);
+            stuAttDay=tc2==null?0:Math.max(0,Math.min(4,tc2.get(Calendar.DAY_OF_WEEK)-1));
+            switchTab(4);});
+        c.addView(attBtn);
         if(current!=null&&next!=null)
             c.addView(tvRaw(tr("وبعدها: ")+subjectName(next.subject)+" — "+next.classes+"  •  "+Store.fmt(next.start),13,Color.rgb(224,242,254),false));
         if(!show.notes.isEmpty())c.addView(tvRaw("📝 "+tr(show.notes),13,Color.rgb(255,237,213),false));
@@ -5773,11 +5846,11 @@ void importStudentNamesExcel(Uri uri){
         List<String[]> lines=studentFullReportLines(name);
         StringBuilder sb=new StringBuilder();
         for(String[] l:lines)sb.append(l[0]).append("\n");
-        imagePreviewDialog("📋 تقرير شامل عن الطالب — "+name,reportBitmap(lines,1500),
-            "student-full-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب",sb.toString(),
-            "📄 تصدير التقرير PDF (A4)",
-            ()->exportLinesPdfA4(lines,tr("تقرير شامل عن الطالب — ")+name+" — "+stuClass,
-                "student-full-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب PDF"));
+        final Bitmap repBmp=reportBitmap(lines,1500);final String repText=sb.toString();
+        imagePreviewDialog("📋 تقرير شامل عن الطالب — "+name,repBmp,
+            "student-full-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب",repText,
+            "💬 مشاركة التقرير واتساب",
+            ()->shareReportWhatsApp(repBmp,"student-full-report-"+stuClass+"-"+name,repText));
     }
 
     /** عدد مرات غياب طالب في أسبوع حضور محدد (عبر كل المواد المسجلة ذلك الأسبوع) */

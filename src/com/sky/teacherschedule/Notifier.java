@@ -27,7 +27,7 @@ public class Notifier {
         for(Store.Duty d:Store.loadDuties(c))for(int ph=1;ph<=3;ph++)cancelPi(c,(int)((d.id*10+ph)%100000000));
         for(Store.Cover v:Store.loadCovers(c))cancelPi(c,(int)((v.id^0x5eed)%100000000));
         org.json.JSONArray a=Store.jsonArray(c,"events");
-        for(int k=0;k<a.length();k++){org.json.JSONObject o=a.optJSONObject(k);if(o!=null)cancelPi(c,(int)((o.optLong("id")^0xe7e7)%100000000));}
+        for(int k=0;k<a.length();k++){org.json.JSONObject o=a.optJSONObject(k);if(o!=null){cancelPi(c,(int)((o.optLong("id")^0xe7e7)%100000000));cancelPi(c,(int)((o.optLong("id")^0xe7e8)%100000000));cancelPi(c,(int)((o.optLong("id")^0xe7e9)%100000000));}}
     }
     public static void scheduleAll(Context c){
         cancelAllKnown(c);
@@ -143,15 +143,22 @@ public class Notifier {
                 Calendar cal=Calendar.getInstance();
                 cal.set(Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2]),8,0,0);
                 cal.set(Calendar.MILLISECOND,0);
-                cal.add(Calendar.DAY_OF_YEAR,-o.optInt("remindDays",1));
-                if(cal.getTimeInMillis()<=System.currentTimeMillis())continue;
-                Intent i=new Intent(c,AlarmReceiver.class);
-                i.putExtra("event",true);i.putExtra("id",o.optLong("id"));
-                i.putExtra("title",o.optString("title"));i.putExtra("kind",o.optString("kind"));
-                i.putExtra("date",o.optString("date"));i.putExtra("notes",o.optString("notes"));
-                PendingIntent pi=PendingIntent.getBroadcast(c,(int)((o.optLong("id")^0xe7e7)%100000000),i,
-                    PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-                setAlarm(c,cal.getTimeInMillis(),pi);
+                // الاختبارات: تنبيه قبلها بأسبوع ويوم تلقائيًا؛ غيرها حسب الإعداد
+                boolean exam="اختبار".equals(o.optString("kind"));
+                int[] leads=exam?new int[]{7,1}:new int[]{o.optInt("remindDays",1)};
+                for(int li=0;li<leads.length;li++){
+                    Calendar cal2=(Calendar)cal.clone();
+                    cal2.add(Calendar.DAY_OF_YEAR,-leads[li]);
+                    if(cal2.getTimeInMillis()<=System.currentTimeMillis())continue;
+                    Intent i=new Intent(c,AlarmReceiver.class);
+                    i.putExtra("event",true);i.putExtra("id",o.optLong("id"));
+                    i.putExtra("title",o.optString("title"));i.putExtra("kind",o.optString("kind"));
+                    i.putExtra("date",o.optString("date"));i.putExtra("notes",o.optString("notes"));
+                    int code=(int)((o.optLong("id")^(0xe7e7+li))%100000000);
+                    PendingIntent pi=PendingIntent.getBroadcast(c,code,i,
+                        PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                    setAlarm(c,cal2.getTimeInMillis(),pi);
+                }
             }catch(Exception ignored){}
         }
     }

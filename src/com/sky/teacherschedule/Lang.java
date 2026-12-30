@@ -23,7 +23,16 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 7.5.2","Schedule — version 7.5.2"},
+        {"Schedule — إصدار 7.6.0","Schedule — version 7.6.0"},
+        {"🏫 اختر الفصل","🏫 Choose the class"},
+        {"لا فصول بعد — أضفها من الإعدادات","No classes yet — add them in Settings"},
+        {"⏱ تنتهي بعد ","⏱ Ends in "},{"⏱ تبدأ بعد ","⏱ Starts in "},
+        {"✓ سجّل حضور الفصل","✓ Take class attendance"},
+        {"📝 وضع يوم الامتحان","📝 Exam Day Mode"},
+        {"✓ قائمة حضور اليوم","✓ Today's attendance list"},
+        {"📝 درجات الاختبارات","📝 Exam grades"},
+        {"💬 مشاركة التقرير واتساب","💬 Share report on WhatsApp"},
+        {"واتساب غير مثبت على هذا الجهاز","WhatsApp is not installed on this device"},
         {"الحضور والغياب","Attendance"},
         {"تقارير الانضباط","Discipline Reports"},
         {"اختبارات الطلاب","Student Exams"},
