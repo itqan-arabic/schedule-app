@@ -77,6 +77,9 @@ public class AlarmReceiver extends BroadcastReceiver {
             b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
              .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi)
              .setSound(Uri.parse("android.resource://"+c.getPackageName()+"/"+R.raw.alert_chime));
+            b.addAction(android.R.drawable.ic_menu_agenda,Lang.tr("✓ سجّل حضور الفصل"),
+                attendanceIntent(c,i.getStringExtra("classes"),i.getStringExtra("subject"),
+                    i.getStringExtra("date")!=null?i.getStringExtra("date"):todayIso()));
             nm.notify((int)((i.getLongExtra("id",1)^0x5eed)%100000000),b.build());
             Notifier.scheduleAll(c);
             return;
@@ -90,10 +93,31 @@ public class AlarmReceiver extends BroadcastReceiver {
         b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
          .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi)
              .setSound(Uri.parse("android.resource://"+c.getPackageName()+"/"+R.raw.alert_chime));
+        b.addAction(android.R.drawable.ic_menu_agenda,Lang.tr("✓ سجّل حضور الفصل"),
+            attendanceIntent(c,i.getStringExtra("classes"),i.getStringExtra("subject"),todayIso()));
         nm.notify((int)(i.getLongExtra("id",1)%100000000),b.build());
         Notifier.scheduleAll(c);
     }
 
+
+    /** زر «سجّل حضور الفصل» في إشعار الحصة: يفتح تبويب الطلاب على الفصل واليوم والمادة جاهزين */
+    static PendingIntent attendanceIntent(Context c,String classes,String subject,String date){
+        String cls="";
+        if(classes!=null){
+            String[] parts=classes.trim().split("[,،/\\s]+");
+            if(parts.length>0)cls=parts[0].trim();}
+        Intent open=new Intent(c,MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        open.putExtra("widgetTab",4);
+        open.putExtra("attendanceClass",cls);
+        if(date!=null&&date.matches("\\d{4}-\\d{2}-\\d{2}"))open.putExtra("attendanceDate",date);
+        if(subject!=null)open.putExtra("attendanceSubject",Subjects.display(subject));
+        return PendingIntent.getActivity(c,(int)(System.currentTimeMillis()%100000000),open,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+    }
+    static String todayIso(){
+        return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
+    }
     /** جرس مدرسي عند بداية/نهاية حصة المعلم المحدد في «أنا مين» فقط */
     void ringSchoolBell(Context c,Intent i,NotificationManager nm){
         String me=Store.myTeacher(c).trim();
@@ -115,6 +139,8 @@ public class AlarmReceiver extends BroadcastReceiver {
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,ch):new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
          .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi);
+        if(phase==1)b.addAction(android.R.drawable.ic_menu_agenda,Lang.tr("✓ سجّل حضور الفصل"),
+            attendanceIntent(c,i.getStringExtra("classes"),i.getStringExtra("subject"),todayIso()));
         nm.notify((int)((i.getLongExtra("id",1)^0xbe11^phase)%100000000),b.build());
         // تشغيل الجرس نفسه بصوت المنبه حتى يُسمع بوضوح
         final PendingResult pr=goAsync();

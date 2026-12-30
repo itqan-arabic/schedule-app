@@ -110,7 +110,7 @@ public class Notifier {
                 i.putExtra("cover",true);i.putExtra("id",v.id);
                 i.putExtra("teacher",v.teacher);i.putExtra("subject",v.subject);
                 i.putExtra("classes",v.classes);i.putExtra("start",v.start);
-                i.putExtra("kind",v.kind);i.putExtra("withTeacher",v.withTeacher);i.putExtra("lead",lead);
+                i.putExtra("kind",v.kind);i.putExtra("withTeacher",v.withTeacher);i.putExtra("lead",lead);i.putExtra("date",v.date);
                 PendingIntent pi=PendingIntent.getBroadcast(c,(int)((v.id^0x5eed)%100000000),i,
                     PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
                 if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms())
