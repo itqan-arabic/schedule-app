@@ -55,7 +55,7 @@ public class Store {
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
     public static int attWeek(Context c){return Math.max(1,Math.min(totalWeeks(c),prefs(c).getInt("attWeek",1)));}
     // ===== التقويم الأكاديمي: فصلان دراسيان + إجازات، أسابيع الأحد–الخميس =====
-    public static class Holiday{public long id;public String name="",start="",end="";}
+    public static class Holiday{public long id;public String name="",start="",end="",kind="إجازة";}
     public static class WeekInfo{public int num,term,termWeek;public String start="",end="";
         public boolean[] holidayDay=new boolean[5];public String[] holidayName=new String[5];
         public boolean partialHoliday(){for(boolean b:holidayDay)if(b)return true;return false;}}
@@ -113,7 +113,7 @@ public class Store {
         try{JSONArray a=new JSONArray(prefs(c).getString("holidays","[]"));
             for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;
                 Holiday h=new Holiday();h.id=o.optLong("id",i+1);h.name=o.optString("name");
-                h.start=o.optString("start");h.end=o.optString("end",h.start);
+                h.start=o.optString("start");h.end=o.optString("end",h.start);h.kind=o.optString("kind","إجازة");if(h.kind.isEmpty())h.kind="إجازة";
                 if(parseDate(h.start)!=null&&parseDate(h.end)!=null)out.add(h);}}catch(Exception ignored){}
         Collections.sort(out,(x,y)->x.start.compareTo(y.start));
         calCacheKey=key;calCacheHolidays=new ArrayList<>(out);calCacheWeeks=null;
@@ -121,7 +121,7 @@ public class Store {
     public static void saveHolidays(Context c,List<Holiday> list){
         JSONArray a=new JSONArray();
         for(Holiday h:list){JSONObject o=new JSONObject();
-            try{o.put("id",h.id);o.put("name",h.name);o.put("start",h.start);o.put("end",h.end);}catch(Exception ignored){}
+            try{o.put("id",h.id);o.put("name",h.name);o.put("start",h.start);o.put("end",h.end);o.put("kind",h.kind);}catch(Exception ignored){}
             a.put(o);}
         prefs(c).edit().putString("holidays",a.toString()).apply();}
     public static String holidayNameOn(Context c,String date){
@@ -220,7 +220,7 @@ public class Store {
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
             s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));s.put("schoolYearStart",schoolYearStart(c));
             s.put("term1Start",termStart(c,1));s.put("term1End",termEnd(c,1));s.put("term2Start",termStart(c,2));s.put("term2End",termEnd(c,2));
-            JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);hol.put(ho);}s.put("holidays",hol);
+            JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);ho.put("kind",h.kind);hol.put(ho);}s.put("holidays",hol);
             root.put("settings",s);
             return root.toString(2);
         }catch(Exception e){return "{}";}

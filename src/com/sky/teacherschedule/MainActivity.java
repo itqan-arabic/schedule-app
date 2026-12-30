@@ -391,6 +391,7 @@ public class MainActivity extends Activity {
         palette();
         getWindow().getDecorView().setLayoutDirection(dir());
         entries=Store.load(this);
+        syncHolidayEvents();
         applyWidgetIntent(getIntent());
         if(Store.lockEnabled(this)&&!unlocked)lockScreen();else{unlocked=true;buildShell();}
         if(Build.VERSION.SDK_INT>=33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
@@ -1240,15 +1241,15 @@ public class MainActivity extends Activity {
         if(hols.isEmpty())setCard.addView(tv("لا إجازات محددة بعد",12,C_MUTED,false));
         for(Store.Holiday h:hols){
             LinearLayout hr=rowL();
-            hr.addView(tvRaw("🏖 "+h.name+"  •  "+shortDate(h.start)+(h.end.equals(h.start)?"":" – "+shortDate(h.end)),14,C_TEXT,false),
+            hr.addView(tvRaw("🏖 "+tr(h.kind)+" — "+h.name+"  •  "+shortDate(h.start)+(h.end.equals(h.start)?"":" – "+shortDate(h.end)),14,C_TEXT,false),
                 new LinearLayout.LayoutParams(0,-2,1));
             Button delH=ghostBtn("حذف",RED);
             delH.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(44)));
             final Store.Holiday fh=h;
             delH.setOnClickListener(v->confirmDelete("حذف إجازة",
-                "هل تريد حذف إجازة «"+fh.name+"» ("+shortDate(fh.start)+" – "+shortDate(fh.end)+")؟",
+                "هل تريد حذف إجازة «"+fh.name+"» ("+shortDate(fh.start)+" – "+shortDate(fh.end)+")؟ ستُحذف أيضًا من التقويم المدرسي ولن تُحتسب إجازة في حضور وغياب الطلاب.",
                 ()->{java.util.List<Store.Holiday> l=Store.holidays(this);
-                    l.removeIf(x->x.id==fh.id);Store.saveHolidays(this,l);
+                    l.removeIf(x->x.id==fh.id);Store.saveHolidays(this,l);removeLinkedEvent(fh);scheduleAllAsync();
                     Toast.makeText(this,tr("حُذفت الإجازة"),Toast.LENGTH_SHORT).show();showTabInPlace();}));
             hr.addView(delH);setCard.addView(hr);
         }
@@ -1297,7 +1298,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.10.1",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.11.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -1445,8 +1446,8 @@ public class MainActivity extends Activity {
                 Store.Holiday h=new Store.Holiday();h.id=System.currentTimeMillis();
                 h.name=name.getText().toString().trim();if(h.name.isEmpty())h.name="إجازة";
                 h.start=dates[0];h.end=dates[1];
-                java.util.List<Store.Holiday> l=Store.holidays(this);l.add(h);Store.saveHolidays(this,l);
-                Toast.makeText(this,tr("حُفظت الإجازة ✅"),Toast.LENGTH_SHORT).show();showTabInPlace();})
+                java.util.List<Store.Holiday> l=Store.holidays(this);l.add(h);Store.saveHolidays(this,l);syncHolidayToEvent(h);scheduleAllAsync();
+                Toast.makeText(this,tr("حُفظت الإجازة ✅ وستظهر في التقويم المدرسي وتتفعّل في حضور وغياب الطلاب"),Toast.LENGTH_LONG).show();showTabInPlace();})
             .setNegativeButton(tr("إلغاء"),null).show();
     }
     interface DatePick{void onPick(String iso);}
@@ -1589,7 +1590,7 @@ public class MainActivity extends Activity {
                     Store.Holiday h=new Store.Holiday();h.id=System.currentTimeMillis()+l.size();
                     h.name=parts[0].trim();if(h.name.isEmpty())h.name="إجازة";
                     h.start=hs;h.end=he;l.add(h);}
-                Store.saveHolidays(this,l);
+                Store.saveHolidays(this,l);for(Store.Holiday hh:l)syncHolidayToEvent(hh);scheduleAllAsync();
                 stuAttWeek=Store.weekOfDate(this,stuDate.isEmpty()?todayStr():stuDate);
                 stuWeek=Store.weekOfDate(this,todayStr());
                 Toast.makeText(this,tr("حُفظ التقويم الأكاديمي — أسابيع الدراسة: ")+Store.totalWeeks(this),Toast.LENGTH_LONG).show();
@@ -2999,6 +3000,56 @@ public class MainActivity extends Activity {
             .setNegativeButton(tr("إغلاق"),null).show();
     }
 
+
+    // ===== مزامنة أحداث العطل/الإجازات مع إجازات الإعدادات (تتفعّل في حضور وغياب الطلاب) =====
+    static boolean isHolidayKind(String k){return "إجازة".equals(k)||"عطلة مطولة".equals(k)||"إجازة قومية".equals(k);}
+    /** حدث عطلة/إجازة ← قائمة العطل والإجازات في الإعدادات (نفس المعرّف، بلا تكرار) */
+    void syncEventToHoliday(org.json.JSONObject o){
+        if(!isHolidayKind(o.optString("kind")))return;
+        String start=o.optString("date"),end=o.optString("endDate",start);
+        if(end.compareTo(start)<0)end=start;
+        java.util.List<Store.Holiday> l=Store.holidays(this);
+        for(Store.Holiday h:l){
+            if(h.id==o.optLong("id")){h.name=o.optString("title");h.start=start;h.end=end;h.kind=o.optString("kind");
+                Store.saveHolidays(this,l);return;}
+            if(h.name.equals(o.optString("title"))&&h.start.equals(start)&&h.end.equals(end))return;}
+        Store.Holiday h=new Store.Holiday();h.id=o.optLong("id");h.name=o.optString("title");
+        h.start=start;h.end=end;h.kind=o.optString("kind");l.add(h);Store.saveHolidays(this,l);
+    }
+    /** إجازة من الإعدادات ← حدث في التقويم المدرسي (نفس المعرّف، بلا تكرار) */
+    void syncHolidayToEvent(Store.Holiday h){
+        org.json.JSONArray a=Store.jsonArray(this,"events");
+        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
+            if(o.optLong("id")==h.id){try{o.put("kind",h.kind);o.put("title",h.name);o.put("date",h.start);o.put("endDate",h.end);}catch(Exception ignored){}
+                Store.putJsonArray(this,"events",a);return;}
+            if(isHolidayKind(o.optString("kind"))&&o.optString("title").equals(h.name)
+                &&o.optString("date").equals(h.start)&&o.optString("endDate",o.optString("date")).equals(h.end))return;}
+        try{org.json.JSONObject o=new org.json.JSONObject();
+            o.put("id",h.id);o.put("kind",h.kind);o.put("title",h.name);o.put("notes","");
+            o.put("date",h.start);o.put("endDate",h.end);o.put("remindDays",1);
+            a.put(o);Store.putJsonArray(this,"events",a);}catch(Exception ignored){}
+    }
+    void removeLinkedHoliday(org.json.JSONObject o){
+        String start=o.optString("date"),end=o.optString("endDate",start);
+        java.util.List<Store.Holiday> l=Store.holidays(this);
+        l.removeIf(h->h.id==o.optLong("id")||(h.name.equals(o.optString("title"))&&h.start.equals(start)&&h.end.equals(end)));
+        Store.saveHolidays(this,l);
+    }
+    void removeLinkedEvent(Store.Holiday h){
+        org.json.JSONArray keep=new org.json.JSONArray();org.json.JSONArray a=Store.jsonArray(this,"events");
+        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
+            if(o.optLong("id")==h.id)continue;
+            if(isHolidayKind(o.optString("kind"))&&o.optString("title").equals(h.name)
+                &&o.optString("date").equals(h.start)&&o.optString("endDate",o.optString("date")).equals(h.end))continue;
+            keep.put(o);}
+        Store.putJsonArray(this,"events",keep);
+    }
+    /** ترحيل/مزامنة عند الفتح: أحداث الإجازة القديمة تنزل في الإعدادات وتتفعّل في الحضور، والعكس */
+    void syncHolidayEvents(){
+        org.json.JSONArray a=Store.jsonArray(this,"events");
+        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o!=null)syncEventToHoliday(o);}
+        for(Store.Holiday h:Store.holidays(this))syncHolidayToEvent(h);
+    }
     // ===== 4) تقويم مدرسي =====
     LinearLayout eventsSection(){
         LinearLayout wrap=col();wrap.addView(sectionTitle("🗓️ التقويم المدرسي"));
@@ -3014,22 +3065,22 @@ public class MainActivity extends Activity {
             LinearLayout row=rowL();
             LinearLayout texts=col();
             texts.addView(tvRaw(tr(o.optString("kind"))+" — "+o.optString("title"),16,C_TEXT,true));
-            texts.addView(tv(o.optString("date")+"  •  "+tr("تنبيه قبل ")+o.optInt("remindDays",1)+tr(" يوم")
+            texts.addView(tv(o.optString("date")+(o.optString("endDate",o.optString("date")).equals(o.optString("date"))?"":" – "+o.optString("endDate"))+(isHolidayKind(o.optString("kind"))?"  •  🏖 "+tr("مفعّلة في الإعدادات وحضور الطلاب"):"")+"  •  "+tr("تنبيه قبل ")+o.optInt("remindDays",1)+tr(" يوم")
                 +(o.optString("notes").isEmpty()?"":"  •  "+o.optString("notes")),13,C_MUTED,false));
             row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
             Button del=ghostBtn("حذف",RED);del.setLayoutParams(new LinearLayout.LayoutParams(dp(80),dp(42)));
             final long id=o.optLong("id");
             del.setOnClickListener(v->confirmDelete("حذف الحدث",
-                "هل تريد حذف حدث «"+o.optString("title")+"» ("+o.optString("date")+")؟",()->{
+                "هل تريد حذف حدث «"+o.optString("title")+"» ("+o.optString("date")+")؟"+(isHolidayKind(o.optString("kind"))?" ستُحذف أيضًا من العطل والإجازات في الإعدادات ولن تُحتسب إجازة في حضور وغياب الطلاب.":""),()->{
                 org.json.JSONArray keep=new org.json.JSONArray();
                 org.json.JSONArray cur=Store.jsonArray(this,"events");
                 for(int k=0;k<cur.length();k++){org.json.JSONObject x=cur.optJSONObject(k);
                     if(x!=null&&x.optLong("id")!=id)keep.put(x);}
-                Store.putJsonArray(this,"events",keep);scheduleAllAsync();showTabInPlace();}));
+                Store.putJsonArray(this,"events",keep);if(isHolidayKind(o.optString("kind")))removeLinkedHoliday(o);scheduleAllAsync();showTabInPlace();}));
             row.addView(del);c.addView(row);
         }
-        if(shown==0)c.addView(tv("لا فعاليات قادمة. أضف إجازة أو اختبارًا أو فعالية وسيصلك تنبيه قبلها.",13,C_MUTED,false));
-        Button add=primaryBtn("＋ إضافة حدث (إجازة / اختبار / فعالية)",TEAL);
+        if(shown==0)c.addView(tv("لا فعاليات قادمة. أضف إجازة أو عطلة مطولة أو إجازة قومية أو اختبارًا أو فعالية وسيصلك تنبيه قبلها، والعطل والإجازات تنزل تلقائيًا في إعدادات البرنامج وتتفعّل في حضور وغياب الطلاب.",13,C_MUTED,false));
+        Button add=primaryBtn("＋ إضافة حدث (إجازة / عطلة مطولة / إجازة قومية / اختبار / فعالية)",TEAL);
         add.setLayoutParams(fullW(52));
         add.setOnClickListener(v->eventDialog());
         c.addView(add);
@@ -3038,17 +3089,25 @@ public class MainActivity extends Activity {
     void eventDialog(){
         LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
         Spinner kind=newSpinner();
-        String[] kinds={"إجازة","اختبار","فعالية"};
+        String[] kinds={"إجازة","عطلة مطولة","إجازة قومية","اختبار","فعالية"};
         kind.setAdapter(spinnerAdapter(Lang.trAll(kinds)));
         form.addView(tv("نوع الحدث",14,C_MUTED,true));form.addView(kind);
         EditText title=field(form,"عنوان الحدث","");
         EditText notes=field(form,"ملاحظات (اختياري)","");
         Calendar cal=Calendar.getInstance();
         int[] ymd={cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH)};
+        int[] ymdEnd={ymd[0],ymd[1],ymd[2]};
         Button dateB=ghostBtn("",TEAL);dateB.setLayoutParams(fullW(48));
-        Runnable upd=()->dateB.setText(tr("التاريخ: ")+String.format(Locale.US,"%04d-%02d-%02d",ymd[0],ymd[1]+1,ymd[2]));
-        upd.run();form.addView(dateB);
-        dateB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;upd.run();},ymd[0],ymd[1],ymd[2]).show());
+        Button dateEndB=ghostBtn("",ORANGE);dateEndB.setLayoutParams(fullW(48));
+        Runnable upd=()->{dateB.setText(tr("من تاريخ: ")+String.format(Locale.US,"%04d-%02d-%02d",ymd[0],ymd[1]+1,ymd[2]));
+            dateEndB.setText(tr("إلى تاريخ (نهاية العطلة/الإجازة): ")+String.format(Locale.US,"%04d-%02d-%02d",ymdEnd[0],ymdEnd[1]+1,ymdEnd[2]));};
+        upd.run();form.addView(dateB);form.addView(dateEndB);
+        form.addView(tv("العطلة المطولة والإجازة القومية والإجازة تنزل تلقائيًا في «العطل والإجازات» بإعدادات البرنامج وتتفعّل في حضور وغياب الطلاب (أيامها لا تُحتسب حضورًا أو غيابًا).",12,C_MUTED,false));
+        dateB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;
+            if(String.format(Locale.US,"%04d-%02d-%02d",ymdEnd[0],ymdEnd[1]+1,ymdEnd[2])
+                .compareTo(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d))<0){ymdEnd[0]=y;ymdEnd[1]=m;ymdEnd[2]=d;}
+            upd.run();},ymd[0],ymd[1],ymd[2]).show());
+        dateEndB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymdEnd[0]=y;ymdEnd[1]=m;ymdEnd[2]=d;upd.run();},ymdEnd[0],ymdEnd[1],ymdEnd[2]).show());
         Spinner remind=newSpinner();
         String[] ropts={"تنبيه في نفس اليوم","تنبيه قبل يوم","تنبيه قبل 3 أيام","تنبيه قبل أسبوع"};
         int[] rvals={0,1,3,7};
@@ -3065,11 +3124,16 @@ public class MainActivity extends Activity {
                     o.put("id",System.currentTimeMillis());
                     o.put("kind",kinds[kind.getSelectedItemPosition()]);o.put("title",t);
                     o.put("notes",notes.getText().toString().trim());
-                    o.put("date",String.format(Locale.US,"%04d-%02d-%02d",ymd[0],ymd[1]+1,ymd[2]));
+                    String evStart=String.format(Locale.US,"%04d-%02d-%02d",ymd[0],ymd[1]+1,ymd[2]);
+                    String evEnd=String.format(Locale.US,"%04d-%02d-%02d",ymdEnd[0],ymdEnd[1]+1,ymdEnd[2]);
+                    if(evEnd.compareTo(evStart)<0){Toast.makeText(this,tr("نهاية العطلة/الإجازة قبل بدايتها"),Toast.LENGTH_LONG).show();return;}
+                    o.put("date",evStart);o.put("endDate",evEnd);
                     o.put("remindDays",rvals[remind.getSelectedItemPosition()]);
                     org.json.JSONArray a=Store.jsonArray(this,"events");a.put(o);
-                    Store.putJsonArray(this,"events",a);scheduleAllAsync();showTabInPlace();
-                    Toast.makeText(this,tr("تم حفظ الحدث وضبط التنبيه ✅"),Toast.LENGTH_LONG).show();
+                    Store.putJsonArray(this,"events",a);syncEventToHoliday(o);scheduleAllAsync();showTabInPlace();
+                    Toast.makeText(this,tr(isHolidayKind(o.optString("kind"))
+                        ?"تم حفظ الحدث ✅ ونزل في العطل والإجازات بإعدادات البرنامج وتفعّل في حضور وغياب الطلاب"
+                        :"تم حفظ الحدث وضبط التنبيه ✅"),Toast.LENGTH_LONG).show();
                 }catch(Exception e){Toast.makeText(this,tr("تعذّر حفظ الحدث"),Toast.LENGTH_LONG).show();}
             })
             .setNegativeButton(tr("إلغاء"),null).show();
@@ -5339,7 +5403,7 @@ void importStudentNamesExcel(Uri uri){
         }
         if(c[6])Store.putJsonObject(this,"students",new org.json.JSONObject());
         if(c[7]){Store.putJsonArray(this,"grades",new org.json.JSONArray());Store.putJsonArray(this,"examGrades",new org.json.JSONArray());}
-        if(c[8])Store.putJsonArray(this,"events",new org.json.JSONArray());
+        if(c[8]){Store.putJsonArray(this,"events",new org.json.JSONArray());Store.saveHolidays(this,new java.util.ArrayList<>());}
         if(c[9])Store.saveCovers(this,new ArrayList<>());
         attMarks.clear();stuClass="";attClass="";gradeClass="";
         scheduleAllAsync();

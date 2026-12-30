@@ -23,7 +23,18 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.10.1","Schedule — version 4.10.1"},
+        {"Schedule — إصدار 4.11.0","Schedule — version 4.11.0"},
+        {"عطلة مطولة","Long vacation"},{"إجازة قومية","National holiday"},
+        {"＋ إضافة حدث (إجازة / عطلة مطولة / إجازة قومية / اختبار / فعالية)","＋ Add event (holiday / long vacation / national holiday / exam / activity)"},
+        {"لا فعاليات قادمة. أضف إجازة أو عطلة مطولة أو إجازة قومية أو اختبارًا أو فعالية وسيصلك تنبيه قبلها، والعطل والإجازات تنزل تلقائيًا في إعدادات البرنامج وتتفعّل في حضور وغياب الطلاب.","No upcoming events. Add a holiday, long vacation, national holiday, exam or activity and you will be reminded before it; holidays and vacations automatically go into the app Settings and activate in student attendance."},
+        {"من تاريخ: ","From: "},{"إلى تاريخ (نهاية العطلة/الإجازة): ","To (holiday/vacation end): "},
+        {"العطلة المطولة والإجازة القومية والإجازة تنزل تلقائيًا في «العطل والإجازات» بإعدادات البرنامج وتتفعّل في حضور وغياب الطلاب (أيامها لا تُحتسب حضورًا أو غيابًا).","Long vacations, national holidays and holidays automatically go into Holidays & vacations in Settings and activate in student attendance (their days count as neither present nor absent)."},
+        {"نهاية العطلة/الإجازة قبل بدايتها","Holiday/vacation end is before its start"},
+        {"تم حفظ الحدث ✅ ونزل في العطل والإجازات بإعدادات البرنامج وتفعّل في حضور وغياب الطلاب","Event saved ✅ and added to Holidays & vacations in Settings, activated in student attendance"},
+        {"مفعّلة في الإعدادات وحضور الطلاب","active in Settings & student attendance"},
+        {" ستُحذف أيضًا من العطل والإجازات في الإعدادات ولن تُحتسب إجازة في حضور وغياب الطلاب."," It will also be removed from Holidays & vacations in Settings and will no longer count as a holiday in student attendance."},
+        {" ستُحذف أيضًا من التقويم المدرسي ولن تُحتسب إجازة في حضور وغياب الطلاب."," It will also be removed from the school calendar and will no longer count as a holiday in student attendance."},
+        {"حُفظت الإجازة ✅ وستظهر في التقويم المدرسي وتتفعّل في حضور وغياب الطلاب","Holiday saved ✅; it will appear in the school calendar and activate in student attendance"},
         {"إجمالي الفصل: ✓ حاضر: ","Term total: ✓ Present: "},
         {"أيام الغياب في الفصل: ","Absent days this term: "},
         {"✓× الحضور والغياب — ","✓× Attendance — "},
