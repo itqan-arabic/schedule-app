@@ -1462,6 +1462,7 @@ public class MainActivity extends Activity {
         if(req==301&&data!=null&&data.getData()!=null){writeBackup(data.getData());return;}
         if(req==302&&data!=null&&data.getData()!=null){readBackup(data.getData());return;}
         if(req==401&&data!=null&&data.getData()!=null){importStudentNames(data.getData());return;}
+        if(req==405&&data!=null&&data.getData()!=null){importStudentNamesExcel(data.getData());return;}
         if(req>=402&&req<=404){
             Uri su=req==402?cameraUri:(data!=null?data.getData():null);
             if(su==null&&data!=null&&data.getExtras()!=null){
@@ -3647,15 +3648,16 @@ public class MainActivity extends Activity {
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(20),dp(14),dp(20),dp(8));
         LinearLayout hero=col();hero.setBackground(grad(GREEN,PURPLE));hero.setPadding(dp(18),dp(16),dp(18),dp(16));
         hero.addView(tv("استيراد أسماء الطلاب",21,Color.WHITE,true));
-        hero.addView(tv("صوّر قائمة الطلاب أو اختر صورة أو ملف PDF، وستعاين كل الأسماء المستخرجة وتعدّلها وتختار الفصل قبل الحفظ",13,Color.argb(235,255,255,255),false));
+        hero.addView(tv("صوّر قائمة الطلاب أو اختر صورة أو ملف PDF أو ملف Excel بشيت لكل فصل، وستعاين كل الأسماء المستخرجة وتعدّلها وتختار الفصل قبل الحفظ",13,Color.argb(235,255,255,255),false));
         box.addView(hero);
         final AlertDialog[] dlg=new AlertDialog[1];
         String[][] opts={
             {"📷","الكاميرا","صوّر قائمة أسماء الطلاب الآن بإضاءة جيدة ودون ميل"},
             {"🖼","صورة مخزنة في الجهاز","اختر صورة قائمة الطلاب من المعرض أو الملفات"},
             {"📄","ملف PDF","استورد قائمة الطلاب بصيغة PDF (نص أو صورة)"},
-            {"📝","ملف نصي / CSV","استورد الأسماء من ملف نصي، اسم في كل سطر"}};
-        int[] cols={GREEN,TEAL,ORANGE,PURPLE};
+            {"📝","ملف نصي / CSV","استورد الأسماء من ملف نصي، اسم في كل سطر"},
+            {"📊","ملف Excel","استورد من ملف Excel ‏(xlsx / xls) — كل شيت فصل واسم الشيت اسم الفصل"}};
+        int[] cols={GREEN,TEAL,ORANGE,PURPLE,BLUE};
         for(int i=0;i<opts.length;i++){
             final int idx=i;
             LinearLayout c=card();c.setPadding(dp(16),dp(14),dp(16),dp(14));
@@ -3677,7 +3679,7 @@ public class MainActivity extends Activity {
         dlg[0]=new AlertDialog.Builder(this).setView(sv).setNegativeButton(tr("إلغاء"),null).create();
         dlg[0].show();
     }
-    void launchStudentNamesImport(int source){ // 0 كاميرا 1 صورة 2 PDF 3 نصي
+    void launchStudentNamesImport(int source){ // 0 كاميرا 1 صورة 2 PDF 3 نصي 4 Excel
         try{
             if(source==0){
                 ContentValues cv=new ContentValues();
@@ -3696,12 +3698,20 @@ public class MainActivity extends Activity {
                 Intent i=new Intent(Intent.ACTION_GET_CONTENT);
                 i.setType("application/pdf");i.addCategory(Intent.CATEGORY_OPENABLE);
                 startActivityForResult(Intent.createChooser(i,tr("اختر ملف قائمة الطلاب PDF")),404);
-            }else{
+            }else if(source==3){
                 Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.setType("*/*");
                 i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/csv","text/comma-separated-values"});
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 startActivityForResult(i,401);
+            }else{
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.ms-excel","application/octet-stream"});
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(i,405);
             }
         }catch(Exception e){Toast.makeText(this,tr("تعذّر فتح الاختيار"),Toast.LENGTH_LONG).show();}
     }
@@ -3945,6 +3955,122 @@ public class MainActivity extends Activity {
             previewStudentNames(parseStudentNames(sb.toString()),sb.toString());
         }catch(Exception e){
             Toast.makeText(this,tr("تعذّر قراءة ملف الأسماء"),Toast.LENGTH_LONG).show();}
+    }
+void importStudentNamesExcel(Uri uri){
+        ProgressDialog pd=ProgressDialog.show(this,tr("قراءة أسماء الطلاب"),tr("جارٍ قراءة ملف Excel واستخراج الأسماء من كل شيت…"),true,false);
+        new Thread(()->{
+            try{
+                List<ExcelImport.Sheet> sheets;
+                try(InputStream in=getContentResolver().openInputStream(uri)){sheets=ExcelImport.parse(in);}
+                runOnUiThread(()->{pd.dismiss();previewExcelImport(sheets);});
+            }catch(Exception e){
+                runOnUiThread(()->{pd.dismiss();
+                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت قراءة Excel"))
+                        .setMessage(tr("لم نتمكن من قراءة هذا الملف. تأكد أنه ملف Excel ‏(xlsx أو xls) وفيه شيت لكل فصل وعمود لأسماء الطلاب."))
+                        .setPositiveButton(tr("حسنًا"),null).show();});
+            }
+        }).start();
+    }
+    /** معاينة Excel: كل شيت فصل — عدد الأسماء، تعديلها، وربط الشيت بفصل موجود أو جديد */
+    void previewExcelImport(List<ExcelImport.Sheet> sheets){
+        int total=0; for(ExcelImport.Sheet sh:sheets) total+=sh.names.size();
+        if(sheets.isEmpty()||total==0){
+            new AlertDialog.Builder(this).setTitle(tr("نتيجة القراءة"))
+                .setMessage(tr("لم نستخرج أسماء طلاب من هذا الملف. تأكد أن كل شيت لفصل واحد وفيه عمود «اسم الطالب» واسم في كل سطر."))
+                .setPositiveButton(tr("حسنًا"),null).show();
+            return;
+        }
+        LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(18),dp(10),dp(18),dp(10));
+        TextView summary=tv("",16,GREEN,true);box.addView(summary);
+        box.addView(tv("كل شيت في الملف فصل. راجع أسماء كل شيت وعدّلها، واختر الفصل الذي ستُضاف إليه (اسم الشيت افتراضيًا)، وألغِ تحديد أي شيت لا تريده:",13,C_MUTED,false));
+        List<String> existing=classesList();
+        final List<CheckBox> checks=new ArrayList<>();
+        final List<Spinner> spinners=new ArrayList<>();
+        final List<EditText> editors=new ArrayList<>();
+        final List<TextView> counts=new ArrayList<>();
+        Runnable updSummary=()->{
+            int sh2=0,nm=0;
+            for(int i=0;i<sheets.size();i++) if(checks.get(i).isChecked()){
+                sh2++; nm+=parseStudentNames(editors.get(i).getText().toString()).size();}
+            summary.setText(tr("سيُستورد ")+nm+tr(" اسمًا من ")+sh2+tr(" شيت"));
+        };
+        for(ExcelImport.Sheet sh:sheets){
+            LinearLayout c=card();c.setPadding(dp(16),dp(12),dp(16),dp(12));
+            LinearLayout head=rowL();
+            CheckBox cb=new CheckBox(this);
+            cb.setChecked(!sh.names.isEmpty());
+            cb.setText(tr("شيت «")+sh.name+"»");
+            cb.setTextColor(C_TEXT);cb.setTextSize(17);
+            head.addView(cb,new LinearLayout.LayoutParams(0,-2,1));
+            TextView cnt=tv("",14,GREEN,true);head.addView(cnt);
+            c.addView(head);
+            c.addView(tv("الفصل الذي ستُضاف إليه أسماء هذا الشيت:",13,C_MUTED,false));
+            List<String> opts=new ArrayList<>(existing);
+            String match=null;
+            for(String ex:existing) if(ex.equalsIgnoreCase(sh.name.trim())) match=ex;
+            if(match==null&&!sh.name.trim().isEmpty()) opts.add(0,sh.name.trim());
+            if(opts.isEmpty()) opts.add("—");
+            Spinner sp=newSpinner();sp.setAdapter(spinnerAdapter(opts));
+            int sel=opts.indexOf(match!=null?match:sh.name.trim());
+            if(sel>=0) sp.setSelection(sel);
+            c.addView(sp);
+            EditText ed=new EditText(this);
+            ed.setText(String.join("\n",sh.names));
+            ed.setSingleLine(false);ed.setMinLines(Math.min(8,Math.max(2,sh.names.size())));
+            ed.setGravity(Gravity.START|Gravity.TOP);
+            ed.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            ed.setTextColor(C_TEXT);ed.setHintTextColor(C_MUTED);ed.setTextSize(15);
+            ed.setBackground(roundStroke(C_CARD,14,C_LINE));
+            ed.setPadding(dp(12),dp(10),dp(12),dp(10));
+            LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);
+            ep.setMargins(0,dp(8),0,dp(4));ed.setLayoutParams(ep);
+            c.addView(ed);
+            Runnable updCnt=()->cnt.setText(parseStudentNames(ed.getText().toString()).size()+tr(" اسمًا"));
+            ed.addTextChangedListener(new TextWatcher(){
+                public void afterTextChanged(Editable e){updCnt.run();updSummary.run();}
+                public void beforeTextChanged(CharSequence s,int a,int b,int cc){}
+                public void onTextChanged(CharSequence s,int a,int b,int cc){}});
+            cb.setOnCheckedChangeListener((v,checked)->updSummary.run());
+            updCnt.run();
+            checks.add(cb);spinners.add(sp);editors.add(ed);counts.add(cnt);
+            box.addView(c);
+        }
+        CheckBox replace=new CheckBox(this);
+        replace.setText(tr("استبدال قائمة طلاب كل فصل حالية (بدل الإضافة إليها)"));
+        replace.setTextColor(C_TEXT);replace.setTextSize(14);
+        box.addView(replace);
+        updSummary.run();
+        ScrollView sv=new ScrollView(this);sv.addView(box);
+        AlertDialog dlg=new AlertDialog.Builder(this)
+            .setTitle(tr("معاينة Excel — ")+sheets.size()+tr(" شيت، ")+total+tr(" اسمًا")).setView(sv)
+            .setPositiveButton(tr("حفظ الأسماء"),null)
+            .setNegativeButton(tr("إلغاء"),null).create();
+        dlg.setOnShowListener(d->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            int added=0,skipped=0,usedSheets=0;String firstTarget="";
+            for(int i=0;i<sheets.size();i++){
+                if(!checks.get(i).isChecked()) continue;
+                List<String> finalNames=parseStudentNames(editors.get(i).getText().toString());
+                if(finalNames.isEmpty()) continue;
+                Object sel=spinners.get(i).getSelectedItem();
+                String target=sel==null?"":sel.toString().trim();
+                if(target.isEmpty()||target.equals("—")) continue;
+                List<String> list=replace.isChecked()?new ArrayList<>():Store.students(this,target);
+                Set<String> seen=new HashSet<>();
+                for(String x:list) seen.add(x.toLowerCase(Locale.ROOT));
+                for(String n:finalNames){
+                    if(seen.add(n.toLowerCase(Locale.ROOT))){list.add(n);added++;}
+                    else skipped++;
+                }
+                Store.saveStudents(this,target,list);
+                usedSheets++; if(firstTarget.isEmpty()) firstTarget=target;
+            }
+            if(usedSheets==0){
+                Toast.makeText(this,tr("لا أسماء للحفظ — حدّد شيتًا واحدًا على الأقل فيه أسماء"),Toast.LENGTH_LONG).show();return;}
+            stuClass=firstTarget;tab=4;showTabInPlace();dlg.dismiss();
+            Toast.makeText(this,tr("استُورد ")+added+tr(" اسمًا من ")+usedSheets+tr(" شيت")
+                +(skipped>0?tr(" — وتخطينا ")+skipped+tr(" مكررًا موجودًا أصلًا"):""),Toast.LENGTH_LONG).show();
+        }));
+        dlg.show();
     }
     void studentGradeDialog(String name,TextView gradeTv){
         LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
