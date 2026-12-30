@@ -12,11 +12,11 @@ import java.io.*;
 import java.net.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
-/** تحديث التطبيق من GitHub: فحص تلقائي يومي + نسخ احتياطي قبل التثبيت (دون عرض سجل تغييرات) */
+/** تحديث التطبيق من GitHub: فحص تلقائي يومي، دون أي حفظ تلقائي (دون عرض سجل تغييرات) */
 public class Updater {
     static final String VERSION_URL="https://raw.githubusercontent.com/itqan-arabic/schedule-app/main/version.json";
     static final int FALLBACK_CODE=40;
-    static final String FALLBACK_NAME="4.4.0";
+    static final String FALLBACK_NAME="4.5.0";
     static int currentCode(Context c){try{return (int)c.getPackageManager().getPackageInfo(c.getPackageName(),0).getLongVersionCode();}catch(Exception e){return FALLBACK_CODE;}}
     static String currentName(Context c){try{String n=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;return n==null?FALLBACK_NAME:n;}catch(Exception e){return FALLBACK_NAME;}}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("updater",Context.MODE_PRIVATE);}
@@ -60,7 +60,7 @@ public class Updater {
                     }else{
                         new AlertDialog.Builder(a).setTitle(Lang.tr("يتوفر تحديث جديد"))
                           .setMessage(Lang.tr("الإصدار")+" "+name
-                              +"\n\n"+Lang.tr("سيُحفظ نسخ احتياطي تلقائي قبل التثبيت."))
+                              +"\n\n"+Lang.tr("لن يُحفظ أي نسخ احتياطي تلقائيًا؛ احفظ نسخة بنفسك من الإعدادات إن أردت."))
                           .setPositiveButton(Lang.tr("تنزيل وتثبيت"),(d,w)->download(a,url,name))
                           .setNegativeButton(Lang.tr("لاحقًا"),null).show();
                     }});
@@ -81,41 +81,6 @@ public class Updater {
         InputStream in=c.getInputStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
         byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)b.write(buf,0,n);
         in.close();return b.toString("UTF-8");
-    }
-    /** نسخ احتياطي تلقائي قبل التثبيت: Downloads + نقطة استعادة داخلية */
-    static String backupBeforeUpdate(Activity a){
-        String stamp=new SimpleDateFormat("yyyy-MM-dd-HHmm",Locale.US).format(new Date());
-        String fileName="Schedule-backup-before-update-"+stamp+".json";
-        byte[] data;
-        try{data=Store.exportJson(a).getBytes("UTF-8");}catch(Exception e){return null;}
-        // نقطة استعادة داخلية دائمة
-        try{
-            File dir=new File(a.getFilesDir(),"restore-points");dir.mkdirs();
-            File f=new File(dir,fileName);
-            FileOutputStream out=new FileOutputStream(f);out.write(data);out.close();
-            prefs(a).edit().putString("lastRestorePoint",f.getAbsolutePath()).apply();
-        }catch(Exception ignored){}
-        // نسخة في Downloads
-        try{
-            if(Build.VERSION.SDK_INT>=29){
-                ContentValues cv=new ContentValues();
-                cv.put(MediaStore.Downloads.DISPLAY_NAME,fileName);
-                cv.put(MediaStore.Downloads.MIME_TYPE,"application/json");
-                cv.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS);
-                Uri uri=a.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
-                if(uri!=null){
-                    OutputStream out=a.getContentResolver().openOutputStream(uri);
-                    out.write(data);out.close();
-                    return "Downloads/"+fileName;
-                }
-            }else{
-                File dir=a.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if(dir!=null){dir.mkdirs();File f=new File(dir,fileName);
-                    FileOutputStream out=new FileOutputStream(f);out.write(data);out.close();
-                    return f.getAbsolutePath();}
-            }
-        }catch(Exception ignored){}
-        return prefs(a).getString("lastRestorePoint",null);
     }
     static void download(final Activity a,final String url,final String name){
         if(url==null||url.isEmpty())return;
@@ -149,17 +114,7 @@ public class Updater {
                 return;
             }
             final File apk=f;
-            final String backup=backupBeforeUpdate(a);
-            a.runOnUiThread(()->{pd.dismiss();
-                if(backup==null){
-                    new AlertDialog.Builder(a).setTitle(Lang.tr("تثبيت التحديث"))
-                      .setMessage(Lang.tr("تعذر حفظ النسخ الاحتياطي قبل التحديث. هل تتابع التثبيت؟"))
-                      .setPositiveButton(Lang.tr("متابعة التثبيت"),(d,w)->install(a,apk))
-                      .setNegativeButton(Lang.tr("لاحقًا"),null).show();
-                }else{
-                    Toast.makeText(a,Lang.tr("تم حفظ نسخ احتياطي قبل التحديث")+": "+backup,Toast.LENGTH_LONG).show();
-                    install(a,apk);
-                }});
+            a.runOnUiThread(()->{pd.dismiss();install(a,apk);});
         }).start();
     }
     /** تنزيل مع كسر كاش + فحص HTTP وسلامة ZIP (APK) حتى لا يُثبَّت ملف خطأ متكاش */

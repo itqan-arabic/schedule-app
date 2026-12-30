@@ -7,12 +7,7 @@ import android.net.Uri;
 public class AlarmReceiver extends BroadcastReceiver {
     public void onReceive(Context c,Intent i){
         Lang.init(c);
-        if(i.getBooleanExtra("autobackup",false)){
-            final PendingResult pr=goAsync();
-            new Thread(()->{try{AutoBackup.runIfDue(c);}catch(Exception ignored){}
-                Notifier.scheduleAll(c);pr.finish();}).start();
-            return;
-        }
+        if(i.getBooleanExtra("autobackup",false))return; // منبّه قديم: لا حفظ تلقائي
         if(i.getBooleanExtra("widgettick",false)){
             NextLessonWidget.updateAll(c);Notifier.scheduleWidgetTick(c);return;
         }

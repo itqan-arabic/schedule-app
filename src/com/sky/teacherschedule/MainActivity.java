@@ -395,9 +395,6 @@ public class MainActivity extends Activity {
         if(Store.lockEnabled(this)&&!unlocked)lockScreen();else{unlocked=true;buildShell();}
         if(Build.VERSION.SDK_INT>=33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
         scheduleAllAsync();
-        new Thread(()->{try{if(AutoBackup.runIfDue(getApplicationContext()))
-            runOnUiThread(()->Toast.makeText(this,tr("تم حفظ نسخة احتياطية تلقائية في Downloads/Schedule ✅"),Toast.LENGTH_LONG).show());
-            }catch(Exception ignored){}}).start();
         Updater.autoCheck(this,()->refreshUpdateBadge());
         ticker.postDelayed(tickRun,60000);
     }
@@ -803,6 +800,13 @@ public class MainActivity extends Activity {
         }
         return c;
     }
+    /** تأكيد صريح قبل أي حذف/استبدال للبيانات — لا حذف دون موافقة المستخدم */
+    void confirmDelete(String title,String message,Runnable action){
+        new AlertDialog.Builder(this).setTitle(tr(title))
+            .setMessage(tr(message)+tr("\n\nلا يمكن التراجع بعد الحذف."))
+            .setPositiveButton(tr("نعم، احذف"),(d,w)->action.run())
+            .setNegativeButton(tr("إلغاء"),null).show();
+    }
     void showToday(){
         LinearLayout body=pageBody!=null?pageBody:bodyOf(page());
         int ti=todayIndex();
@@ -980,8 +984,8 @@ public class MainActivity extends Activity {
             final String name=en.getKey();
             Button imgB=ghostBtn("💾 صورة",GREEN);
             imgB.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(44)));
-            imgB.setOnClickListener(v->{gridSelected="المعلم: "+name;schoolSub=0;switchTab(2);
-                Toast.makeText(this,tr("اختر «حفظ الجدول كصورة» أسفل الشبكة"),Toast.LENGTH_SHORT).show();});
+            imgB.setOnClickListener(v->imagePreviewDialog("📅 جدول المعلم: "+name,
+                timetableBitmap("المعلم: "+name),"timetable-teacher-"+name,"مشاركة الجدول الملون"));
             r.addView(imgB);
             c.addView(r);
             c.setOnClickListener(v->{gridSelected="المعلم: "+name;schoolSub=0;switchTab(2);});
@@ -1003,8 +1007,8 @@ public class MainActivity extends Activity {
             final String name=en.getKey();
             Button imgB=ghostBtn("💾 صورة",GREEN);
             imgB.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(44)));
-            imgB.setOnClickListener(v->{gridSelected="الفصل: "+name;schoolSub=0;switchTab(1);
-                Toast.makeText(this,tr("اختر «حفظ الجدول كصورة» أسفل الشبكة"),Toast.LENGTH_SHORT).show();});
+            imgB.setOnClickListener(v->imagePreviewDialog("📅 جدول الفصل: "+name,
+                timetableBitmap("الفصل: "+name),"timetable-class-"+name,"مشاركة الجدول الملون"));
             r.addView(imgB);
             c.addView(r);
             c.setOnClickListener(v->{gridSelected="الفصل: "+name;schoolSub=0;switchTab(1);});
@@ -1061,10 +1065,11 @@ public class MainActivity extends Activity {
                 (d.notes.isEmpty()?"":"  •  "+d.notes),14,C_MUTED,false));
             Button del=ghostBtn("حذف المهمة",RED);
             del.setLayoutParams(fullW(44));
-            del.setOnClickListener(v->{
+            del.setOnClickListener(v->confirmDelete("حذف مهمة الإشراف",
+                "هل تريد حذف مهمة "+d.type+" — "+d.teacher+" ("+d.date+")؟",()->{
                 List<Store.Duty> all=Store.loadDuties(this);
                 all.removeIf(x->x.id==d.id);
-                Store.saveDuties(this,all);refresh();});
+                Store.saveDuties(this,all);scheduleAllAsync();refresh();}));
             c.addView(del);body.addView(c);
         }
     }
@@ -1244,22 +1249,17 @@ public class MainActivity extends Activity {
         bkImp.setOnClickListener(v->importBackup());
         bkRow.addView(bkExp);bkRow.addView(bkImp);bkCard.addView(bkRow);
         bkCard.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
-        LinearLayout abRow=rowL();
-        LinearLayout abTexts=col();
-        abTexts.addView(tv("💾 نسخ احتياطي تلقائي أسبوعي",15,C_TEXT,true));
-        long lastAb=Store.lastAutoBackup(this);
-        String lastAbTxt=lastAb<=0?tr("لم تُحفظ نسخة تلقائية بعد")
-            :tr("آخر نسخة تلقائية: ")+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(lastAb));
-        abTexts.addView(tvRaw(tr("تُحفظ كل أسبوع في Downloads/Schedule مع الاحتفاظ بأحدث 4 نسخ. ")+lastAbTxt,12,C_MUTED,false));
-        abRow.addView(abTexts,new LinearLayout.LayoutParams(0,-2,1));
-        Switch abSw=new Switch(this);abSw.setChecked(Store.autoBackup(this));
-        abSw.setOnCheckedChangeListener((b,chk)->{Store.setAutoBackup(this,chk);scheduleAllAsync();
-            if(chk)new Thread(()->{try{AutoBackup.runIfDue(getApplicationContext());}catch(Exception ignored){}}).start();
-            Toast.makeText(this,tr(chk?"تم تفعيل النسخ الاحتياطي التلقائي الأسبوعي":"تم إيقاف النسخ الاحتياطي التلقائي"),Toast.LENGTH_SHORT).show();});
-        abRow.addView(abSw);bkCard.addView(abRow);
+        bkCard.addView(tv("لا يوجد حفظ تلقائي: لا تُحفظ أي نسخة إلا عندما تضغط زر الحفظ بنفسك. بياناتك داخل التطبيق لا تُحذف إلا بتأكيد منك.",12,C_MUTED,false));
+        Button bkNow=ghostBtn("💾 حفظ نسخة الآن في Downloads/Schedule",TEAL);
+        bkNow.setLayoutParams(fullW(50));
+        bkNow.setOnClickListener(v->{haptic(v);
+            new Thread(()->{boolean ok=false;try{ok=AutoBackup.runNow(getApplicationContext());}catch(Exception ignored){}
+                final boolean done=ok;
+                runOnUiThread(()->Toast.makeText(this,tr(done?"تم حفظ النسخة الاحتياطية في Downloads/Schedule ✅":"تعذّر حفظ النسخة الاحتياطية"),Toast.LENGTH_LONG).show());}).start();});
+        bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.3.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.5.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -1636,7 +1636,9 @@ public class MainActivity extends Activity {
                 Button ed=btn("تعديل",Color.rgb(90,110,140));Button del=btn("حذف",Color.rgb(200,60,60));
                 br.addView(ed);br.addView(del);card.addView(br);
                 ed.setOnClickListener(v->editPending(e,renderRef[0]));
-                del.setOnClickListener(v->{pending.remove(e);selected.remove(e.id);renderRef[0].run();});
+                del.setOnClickListener(v->confirmDelete("حذف الحصة من المعاينة",
+                    "هل تريد حذف حصة "+subjectName(e.subject)+" يوم "+Lang.day(e.day)+" من قائمة الإدخال؟",
+                    ()->{pending.remove(e);selected.remove(e.id);renderRef[0].run();}));
                 box.addView(card);
             }
             if(pending.isEmpty()) box.addView(tv("لا حصص متبقية.",15,Color.GRAY,false));
@@ -1883,6 +1885,32 @@ public class MainActivity extends Activity {
             return uri;
         }catch(Exception e){Toast.makeText(this,tr("تعذّر حفظ الصورة"),Toast.LENGTH_LONG).show();return null;}
     }
+    /** معاينة على الشاشة قبل الحفظ: صورة + خيار حفظها في الملفات/المعرض أو مشاركتها */
+    void imagePreviewDialog(String title,Bitmap bmp,String baseName,String chooser,String text,String extraLabel,Runnable extraAction){
+        if(bmp==null){Toast.makeText(this,tr("لا توجد صورة لعرضها بعد"),Toast.LENGTH_SHORT).show();return;}
+        LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(14),dp(10),dp(14),dp(10));
+        box.addView(tv("معاينة — لن تُحفظ الصورة إلا إذا ضغطت «حفظ كصورة في الملفات».",13,C_MUTED,false));
+        ImageView iv=new ImageView(this);iv.setAdjustViewBounds(true);iv.setImageBitmap(bmp);
+        HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.addView(iv);box.addView(hsv);
+        if(extraLabel!=null&&extraAction!=null){
+            Button extra=ghostBtn(extraLabel,ORANGE);extra.setLayoutParams(fullW(50));
+            extra.setOnClickListener(v->extraAction.run());box.addView(extra);}
+        if(text!=null&&!text.isEmpty()){
+            TextView tx=tvRaw(text,14,C_TEXT,false);tx.setTextIsSelectable(true);box.addView(tx);}
+        ScrollView sv=new ScrollView(this);sv.addView(box);
+        new AlertDialog.Builder(this).setTitle(tr(title)).setView(sv)
+            .setPositiveButton(tr("💾 حفظ كصورة في الملفات"),(d,w)->saveImageToGallery(bmp,baseName,false,chooser))
+            .setNeutralButton(tr("📤 مشاركة كصورة"),(d,w)->saveImageToGallery(bmp,baseName,true,chooser))
+            .setNegativeButton(tr("إغلاق"),null).show();
+    }
+    void imagePreviewDialog(String title,Bitmap bmp,String baseName,String chooser){
+        imagePreviewDialog(title,bmp,baseName,chooser,null,null,null);}
+    Bitmap timetableBitmap(String opt){
+        Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
+        GridExport.draw(new Canvas(bmp),1754,1240,filterEntries(opt),
+            opt.equals("الجدول كاملًا")?"جدول المدرسة الأسبوعي":"جدول "+opt);
+        return bmp;
+    }
     void exportPng(Bitmap bmp){saveImageToGallery(bmp,"schedule",true,"مشاركة الجدول الملون");}
     void saveGridImage(boolean share){
         if(gridImage!=null&&gridImage.getTag() instanceof Bitmap)
@@ -2002,7 +2030,9 @@ public class MainActivity extends Activity {
                             renderRef[0].run();
                         }).setNegativeButton(tr("إلغاء"),null).show();
                 });
-                del.setOnClickListener(v->{pending.remove(d);selected.remove(d.id);renderRef[0].run();});
+                del.setOnClickListener(v->confirmDelete("حذف المهمة من المعاينة",
+                    "هل تريد حذف مهمة إشراف "+d.teacher+" ("+d.date+") من قائمة الإدخال؟",
+                    ()->{pending.remove(d);selected.remove(d.id);renderRef[0].run();}));
                 box.addView(card);
             }
         };
@@ -2195,10 +2225,11 @@ public class MainActivity extends Activity {
             if(!homeOnly){
                 Button del=ghostBtn("حذف",RED);
                 del.setLayoutParams(fullW(42));
-                del.setOnClickListener(x->{
+                del.setOnClickListener(x->confirmDelete("حذف حصة الاحتياطي / التبديل",
+                    "هل تريد حذف حصة "+v.kind+" — "+subjectName(v.subject)+" — "+v.classes+" ("+v.date+")؟",()->{
                     List<Store.Cover> all=Store.loadCovers(this);
                     all.removeIf(y->y.id==v.id);
-                    Store.saveCovers(this,all);scheduleAllAsync();refresh();});
+                    Store.saveCovers(this,all);scheduleAllAsync();refresh();}));
                 c.addView(del);
             }
             wrap.addView(c);
@@ -2430,14 +2461,10 @@ public class MainActivity extends Activity {
         Button png=primaryBtn("مشاركة جدولي صورة",GREEN);
         Button savePng=ghostBtn("💾 حفظ جدولي كصورة",TEAL);
         pdf.setOnClickListener(v->exportPdf(filterEntries("المعلم: "+me),"جدول المعلم: "+me));
-        png.setOnClickListener(v->{
-            Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
-            GridExport.draw(new Canvas(bmp),1754,1240,filterEntries("المعلم: "+me),"جدول المعلم: "+me);
-            exportPng(bmp);});
-        savePng.setOnClickListener(v->{
-            Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
-            GridExport.draw(new Canvas(bmp),1754,1240,filterEntries("المعلم: "+me),"جدول المعلم: "+me);
-            saveImageToGallery(bmp,"timetable-teacher-"+me,false,"مشاركة الجدول الملون");});
+        png.setOnClickListener(v->imagePreviewDialog("📅 جدول المعلم: "+me,
+            timetableBitmap("المعلم: "+me),"timetable-teacher-"+me,"مشاركة الجدول الملون"));
+        savePng.setOnClickListener(v->imagePreviewDialog("📅 جدول المعلم: "+me,
+            timetableBitmap("المعلم: "+me),"timetable-teacher-"+me,"مشاركة الجدول الملون"));
         r.addView(pdf);r.addView(png);wrap.addView(r);
         savePng.setLayoutParams(fullW(50));wrap.addView(savePng);
         Button shareTxt=ghostBtn("مشاركة الجدول كنص",TEAL);
@@ -2546,8 +2573,13 @@ public class MainActivity extends Activity {
                     String n=line.trim().replaceAll("^\\d+[.)\\-\\s]+","");
                     if(!n.isEmpty()&&!out.contains(n))out.add(n);
                 }
-                Store.saveStudents(this,cls,out);showTabInPlace();
-                Toast.makeText(this,tr("حُفظ "+out.size()+" طالبًا"),Toast.LENGTH_SHORT).show();})
+                List<String> removed=new ArrayList<>();
+                for(String old:Store.students(this,cls))if(!out.contains(old))removed.add(old);
+                Runnable save=()->{Store.saveStudents(this,cls,out);showTabInPlace();
+                    Toast.makeText(this,tr("حُفظ "+out.size()+" طالبًا"),Toast.LENGTH_SHORT).show();};
+                if(removed.isEmpty())save.run();
+                else confirmDelete("تأكيد حذف أسماء طلاب",
+                    "سيُحذف "+removed.size()+" اسمًا من فصل "+cls+": "+String.join("، ",removed)+"\nهل تتابع الحفظ؟",save);})
             .setNegativeButton(tr("إلغاء"),null).show();
     }
     void saveAttendance(){
@@ -2631,12 +2663,13 @@ public class MainActivity extends Activity {
             row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
             Button del=ghostBtn("حذف",RED);del.setLayoutParams(new LinearLayout.LayoutParams(dp(80),dp(42)));
             final long id=o.optLong("id");
-            del.setOnClickListener(v->{
+            del.setOnClickListener(v->confirmDelete("حذف الاختبار",
+                "هل تريد حذف اختبار «"+o.optString("title")+"» ودرجاته؟",()->{
                 org.json.JSONArray all=Store.jsonArray(this,"grades");
                 org.json.JSONArray keep=new org.json.JSONArray();
                 for(int k=0;k<all.length();k++){org.json.JSONObject x=all.optJSONObject(k);
                     if(x!=null&&x.optLong("id")!=id)keep.put(x);}
-                Store.putJsonArray(this,"grades",keep);showTabInPlace();});
+                Store.putJsonArray(this,"grades",keep);showTabInPlace();}));
             row.addView(del);c.addView(row);
         }
         if(shown==0)c.addView(tv("لا اختبارات مسجلة لهذا الفصل بعد.",13,C_MUTED,false));
@@ -2747,12 +2780,13 @@ public class MainActivity extends Activity {
             row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
             Button del=ghostBtn("حذف",RED);del.setLayoutParams(new LinearLayout.LayoutParams(dp(80),dp(42)));
             final long id=o.optLong("id");
-            del.setOnClickListener(v->{
+            del.setOnClickListener(v->confirmDelete("حذف الحدث",
+                "هل تريد حذف حدث «"+o.optString("title")+"» ("+o.optString("date")+")؟",()->{
                 org.json.JSONArray keep=new org.json.JSONArray();
                 org.json.JSONArray cur=Store.jsonArray(this,"events");
                 for(int k=0;k<cur.length();k++){org.json.JSONObject x=cur.optJSONObject(k);
                     if(x!=null&&x.optLong("id")!=id)keep.put(x);}
-                Store.putJsonArray(this,"events",keep);scheduleAllAsync();showTabInPlace();});
+                Store.putJsonArray(this,"events",keep);scheduleAllAsync();showTabInPlace();}));
             row.addView(del);c.addView(row);
         }
         if(shown==0)c.addView(tv("لا فعاليات قادمة. أضف إجازة أو اختبارًا أو فعالية وسيصلك تنبيه قبلها.",13,C_MUTED,false));
@@ -3930,6 +3964,13 @@ public class MainActivity extends Activity {
             }
             if(target.isEmpty()||target.equals("—")){
                 Toast.makeText(this,tr("اختر فصلًا أو اكتب اسم فصل جديد"),Toast.LENGTH_LONG).show();return;}
+            if(replace.isChecked()&&!Store.students(this,target).isEmpty()
+                &&!Boolean.TRUE.equals(dlg.getWindow()==null?null:dlg.getWindow().getDecorView().getTag())){
+                confirmDelete("تأكيد استبدال قائمة الطلاب",
+                    "سيُستبدل طلاب فصل "+target+" الحاليون ("+Store.students(this,target).size()+" طالبًا) بالأسماء الجديدة، وستُحذف القائمة القديمة. هل تتابع؟",
+                    ()->{if(dlg.getWindow()!=null)dlg.getWindow().getDecorView().setTag(Boolean.TRUE);
+                        dlg.getButton(AlertDialog.BUTTON_POSITIVE).performClick();});
+                return;}
             List<String> list=replace.isChecked()?new ArrayList<>():Store.students(this,target);
             Set<String> seen=new HashSet<>();
             for(String x:list)seen.add(x.toLowerCase(Locale.ROOT));
@@ -4046,6 +4087,18 @@ void importStudentNamesExcel(Uri uri){
             .setPositiveButton(tr("حفظ الأسماء"),null)
             .setNegativeButton(tr("إلغاء"),null).create();
         dlg.setOnShowListener(d->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(replace.isChecked()&&!Boolean.TRUE.equals(dlg.getWindow()==null?null:dlg.getWindow().getDecorView().getTag())){
+                boolean anyExisting=false;
+                for(int i=0;i<sheets.size();i++)if(checks.get(i).isChecked()){
+                    Object sel0=spinners.get(i).getSelectedItem();
+                    String t0=sel0==null?"":sel0.toString().trim();
+                    if(!t0.isEmpty()&&!Store.students(this,t0).isEmpty())anyExisting=true;}
+                if(anyExisting){
+                    confirmDelete("تأكيد استبدال قوائم الطلاب",
+                        "ستُستبدل قوائم طلاب الفصول المحددة الحالية بأسماء Excel، وستُحذف القوائم القديمة. هل تتابع؟",
+                        ()->{if(dlg.getWindow()!=null)dlg.getWindow().getDecorView().setTag(Boolean.TRUE);
+                            dlg.getButton(AlertDialog.BUTTON_POSITIVE).performClick();});
+                    return;}}
             int added=0,skipped=0,usedSheets=0;String firstTarget="";
             for(int i=0;i<sheets.size();i++){
                 if(!checks.get(i).isChecked()) continue;
@@ -4232,19 +4285,8 @@ void importStudentNamesExcel(Uri uri){
         return bmp;
     }
     void studentFullReportDialog(String name){
-        Bitmap bmp=studentFullReportBitmap(name);
-        LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(14),dp(10),dp(14),dp(10));
-        ImageView iv=new ImageView(this);iv.setAdjustViewBounds(true);iv.setImageBitmap(bmp);
-        box.addView(iv);
-        TextView tx=tvRaw(studentFullReportText(name),14,C_TEXT,false);
-        tx.setTextIsSelectable(true);box.addView(tx);
-        ScrollView sv=new ScrollView(this);sv.addView(box);
-        new AlertDialog.Builder(this).setTitle(tr("📋 تقرير شامل — ")+name).setView(sv)
-            .setPositiveButton(tr("💾 حفظ كصورة"),(d,w)->
-                saveImageToGallery(bmp,"student-report-"+stuClass+"-"+name,false,"مشاركة تقرير الطالب"))
-            .setNeutralButton(tr("📤 مشاركة كصورة"),(d,w)->
-                saveImageToGallery(bmp,"student-report-"+stuClass+"-"+name,true,"مشاركة تقرير الطالب"))
-            .setNegativeButton(tr("إغلاق"),null).show();
+        imagePreviewDialog("📋 تقرير شامل — "+name,studentFullReportBitmap(name),
+            "student-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب",studentFullReportText(name),null,null);
     }
 
     /** عدد مرات غياب طالب في أسبوع حضور محدد (عبر كل المواد المسجلة ذلك الأسبوع) */
@@ -4321,13 +4363,12 @@ void importStudentNamesExcel(Uri uri){
     }
     void studentReportDialog(){
         final String text=studentReportText();
-        new AlertDialog.Builder(this).setTitle(tr("📋 تقرير الطلاب — "+stuClass))
-            .setMessage(text)
-            .setPositiveButton(tr("مشاركة"),(d,w)->{
+        imagePreviewDialog("📋 تقرير الطلاب — "+stuClass,studentReportBitmap(),
+            "students-report-"+stuClass+"-"+stuDate,"مشاركة تقرير الطلاب",text,
+            "📤 مشاركة التقرير كنص",()->{
                 Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT,text);
-                startActivity(Intent.createChooser(i,tr("مشاركة تقرير الطلاب")));})
-            .setNegativeButton(tr("إغلاق"),null).show();
+                startActivity(Intent.createChooser(i,tr("مشاركة تقرير الطلاب")));});
     }
     void shareDownload(String name,String mime,byte[] data,String chooser){
         try{
@@ -4379,17 +4420,37 @@ void importStudentNamesExcel(Uri uri){
     }
     /** كشف درجات الفصل كاملًا في صفحة PDF واحدة أفقية جاهزة للطباعة:
         حضور + سلوك/مشاركة/واجب + كويزات ونهائي كل ميدتيرم + متوسط السنة */
+    /** معاينة كشف درجات الفصل على الشاشة أولًا، مع حفظ كصورة أو PDF عند الطلب */
     void exportGradeSheetPdf(){
+        Bitmap bmp=gradeSheetBitmap();
+        if(bmp==null)return;
+        imagePreviewDialog("🖨 كشف درجات الفصل "+stuClass,bmp,
+            "grade-sheet-"+stuClass+"-"+stuDate,"مشاركة كشف درجات الفصل",null,
+            "تصدير PDF للطباعة",()->exportGradeSheetPdfFile(bmp));
+    }
+    void exportGradeSheetPdfFile(Bitmap bmp){
+        try{
+            android.graphics.pdf.PdfDocument doc=new android.graphics.pdf.PdfDocument();
+            android.graphics.pdf.PdfDocument.PageInfo info=
+                new android.graphics.pdf.PdfDocument.PageInfo.Builder(bmp.getWidth(),bmp.getHeight(),1).create();
+            android.graphics.pdf.PdfDocument.Page page=doc.startPage(info);
+            page.getCanvas().drawBitmap(bmp,0,0,null);
+            doc.finishPage(page);
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            doc.writeTo(out);doc.close();
+            shareDownload("grade-sheet-"+stuClass+"-"+stuDate+".pdf","application/pdf",
+                out.toByteArray(),"مشاركة كشف درجات الفصل");
+        }catch(Exception e){
+            Toast.makeText(this,tr("تعذّر إنشاء كشف الدرجات"),Toast.LENGTH_LONG).show();}
+    }
+    Bitmap gradeSheetBitmap(){
         try{
             List<String> students=Store.students(this,stuClass);
             if(students.isEmpty()){
-                Toast.makeText(this,tr("لا طلاب في هذا الفصل بعد"),Toast.LENGTH_LONG).show();return;}
+                Toast.makeText(this,tr("لا طلاب في هذا الفصل بعد"),Toast.LENGTH_LONG).show();return null;}
             int W=1754,H=1240; // A4 أفقي بدقة طباعة
-            android.graphics.pdf.PdfDocument doc=new android.graphics.pdf.PdfDocument();
-            android.graphics.pdf.PdfDocument.PageInfo info=
-                new android.graphics.pdf.PdfDocument.PageInfo.Builder(W,H,1).create();
-            android.graphics.pdf.PdfDocument.Page page=doc.startPage(info);
-            Canvas cv=page.getCanvas();
+            Bitmap bmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
+            Canvas cv=new Canvas(bmp);
             cv.drawColor(Color.WHITE);
             loadFonts();
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4465,13 +4526,9 @@ void importStudentNamesExcel(Uri uri){
             p.setColor(Color.rgb(100,110,130));p.setTextSize(22);
             p.setTextAlign(Lang.en?Paint.Align.LEFT:Paint.Align.RIGHT);
             cv.drawText(tr("الكويز من 20 والاختبار النهائي من 40 — السلوك والمشاركة والواجب متوسطات أسبوعية من 5"),tx,H-26,p);
-            doc.finishPage(page);
-            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-            doc.writeTo(out);doc.close();
-            shareDownload("grade-sheet-"+stuClass+"-"+stuDate+".pdf","application/pdf",
-                out.toByteArray(),"مشاركة كشف درجات الفصل");
+            return bmp;
         }catch(Exception e){
-            Toast.makeText(this,tr("تعذّر إنشاء كشف الدرجات"),Toast.LENGTH_LONG).show();}
+            Toast.makeText(this,tr("تعذّر إنشاء كشف الدرجات"),Toast.LENGTH_LONG).show();return null;}
     }
     void exportStudentCsv(){
         StringBuilder sb=new StringBuilder("\uFEFF");
@@ -4509,7 +4566,9 @@ void importStudentNamesExcel(Uri uri){
         }
         return bmp;
     }
-    void exportStudentImage(){exportPng(studentReportBitmap());}
+    void exportStudentImage(){
+        imagePreviewDialog("📋 تقرير الطلاب — "+stuClass,studentReportBitmap(),
+            "students-report-"+stuClass+"-"+stuDate,"مشاركة تقرير الطلاب");}
     void exportStudentPdf(){
         try{
             Bitmap bmp=studentReportBitmap();

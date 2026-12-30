@@ -112,7 +112,7 @@ public class Store {
                 ed.putInt("dutyLead",s.optInt("dutyLead",15));
                 ed.putBoolean("lessonAlert",s.optBoolean("lessonAlert",true));
                 ed.putBoolean("schoolBell",s.optBoolean("schoolBell",true));
-                ed.putBoolean("autoBackup",s.optBoolean("autoBackup",true));
+                ed.putBoolean("autoBackup",false);
                 ed.putBoolean("dark",s.optBoolean("dark",false));
                 ed.putBoolean("langEn",s.optBoolean("langEn",false));
                 ed.putString("myTeacher",s.optString("myTeacher",""));
@@ -211,7 +211,7 @@ public class Store {
     public static int dutyLead(Context c){return 10;}
     public static void setDutyLead(Context c,int v){prefs(c).edit().putInt("dutyLead",10).apply();}
     /** نسخ احتياطي تلقائي أسبوعي إلى Downloads/Schedule */
-    public static boolean autoBackup(Context c){return prefs(c).getBoolean("autoBackup",true);}
+    public static boolean autoBackup(Context c){return false;} // لا حفظ تلقائي أبدًا — النسخ عند طلب المستخدم فقط
     public static void setAutoBackup(Context c,boolean v){prefs(c).edit().putBoolean("autoBackup",v).apply();}
     public static long lastAutoBackup(Context c){return prefs(c).getLong("lastAutoBackup",0);}
     public static void setLastAutoBackup(Context c,long v){prefs(c).edit().putLong("lastAutoBackup",v).apply();}

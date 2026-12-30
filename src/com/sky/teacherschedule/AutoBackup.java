@@ -12,11 +12,7 @@ public class AutoBackup {
     static final int KEEP=4;
     static final String PREFIX="schedule-auto-backup-";
     /** يستحق نسخة إن مرّ أسبوع على آخر نسخة تلقائية (أو لم تُعمل أبدًا) */
-    public static boolean due(Context c){
-        if(!Store.autoBackup(c))return false;
-        long last=Store.lastAutoBackup(c);
-        return last<=0||System.currentTimeMillis()-last>=7L*24*3600*1000;
-    }
+    public static boolean due(Context c){return false;} // لا نسخ تلقائي — runNow عند طلب المستخدم فقط
     /** ينفّذ النسخة الآن إن استحقت؛ يرجع true عند النجاح. يُستدعى من منبّه أسبوعي ومن فتح التطبيق. */
     public static synchronized boolean runIfDue(Context c){
         if(!due(c))return false;

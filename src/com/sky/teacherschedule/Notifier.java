@@ -42,25 +42,13 @@ public class Notifier {
             }catch(Exception ex){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);}
         }
     }
-    /** نسخ احتياطي تلقائي أسبوعي: منبّه بعد 7 أيام من آخر نسخة (أو غدًا 8 صباحًا أول مرة).
-        وعند فتح التطبيق يُفحص الاستحقاق أيضًا حتى لا تضيع نسخة إن فات المنبّه. */
+    /** لا نسخ احتياطي تلقائي: إلغاء أي منبّه قديم فقط؛ النسخ عند طلب المستخدم. */
     public static void scheduleAutoBackup(Context c){
         AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         Intent i=new Intent(c,AlarmReceiver.class);i.putExtra("autobackup",true);
         PendingIntent pi=PendingIntent.getBroadcast(c,0xba60,i,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         am.cancel(pi);
-        if(!Store.autoBackup(c))return;
-        long last=Store.lastAutoBackup(c);
-        long when;
-        if(last<=0){
-            Calendar cal=Calendar.getInstance();
-            cal.add(Calendar.DAY_OF_YEAR,1);cal.set(Calendar.HOUR_OF_DAY,8);
-            cal.set(Calendar.MINUTE,0);cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0);
-            when=cal.getTimeInMillis();
-        }else when=last+7L*24*3600*1000;
-        if(when<=System.currentTimeMillis())when=System.currentTimeMillis()+3600*1000;
-        setAlarm(c,when,pi);
     }
     /** تحديث ويدجت «حصتي الآن» كل دقيقة حتى يتحرك العدّاد (فقط إن وُجد ويدجت) */
     public static void scheduleWidgetTick(Context c){
