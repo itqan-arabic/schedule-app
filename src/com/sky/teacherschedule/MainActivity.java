@@ -1297,7 +1297,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.10.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.10.1",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -3564,7 +3564,10 @@ public class MainActivity extends Activity {
             String hol=Store.holidayNameOn(this,ddate);
             String dl=Lang.day(d)+"\n"+shortDate(ddate)+(hol.isEmpty()?"":"\n🏖 "+tr(hol.equals("إجازة")?"إجازة":hol));
             Button db=stuAttDay==d?primaryBtn(dl,hol.isEmpty()?GREEN:ORANGE):ghostBtn(dl,hol.isEmpty()?GREEN:ORANGE);
-            db.setSingleLine(false);db.setTextSize(12*fontScale);
+            db.setSingleLine(false);db.setTextSize(16*fontScale);
+            db.setLineSpacing(dp(3),1.15f);db.setPadding(dp(2),dp(10),dp(2),dp(10));
+            LinearLayout.LayoutParams dbp=new LinearLayout.LayoutParams(0,dp(92),1);
+            dbp.setMargins(dp(3),dp(8),dp(3),dp(8));db.setLayoutParams(dbp);
             db.setOnClickListener(v->{haptic(v);stuAttDay=dd;
                 stuDate=Store.weekDayDate(MainActivity.this,stuAttWeek,dd);
                 stuUndoStack.clear();showTabInPlace();});

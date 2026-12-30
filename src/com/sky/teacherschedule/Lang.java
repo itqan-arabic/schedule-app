@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.10.0","Schedule — version 4.10.0"},
+        {"Schedule — إصدار 4.10.1","Schedule — version 4.10.1"},
         {"إجمالي الفصل: ✓ حاضر: ","Term total: ✓ Present: "},
         {"أيام الغياب في الفصل: ","Absent days this term: "},
         {"✓× الحضور والغياب — ","✓× Attendance — "},
