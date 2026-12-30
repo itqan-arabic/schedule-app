@@ -428,6 +428,7 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
         scheduleAllAsync();
         Updater.autoCheck(this,()->refreshUpdateBadge());
+        AcademicCalendar.autoRefresh(this,(ok,msg)->{if(ok){syncHolidayEvents();scheduleAllAsync();showTabInPlace();}});
         ticker.postDelayed(tickRun,60000);
     }
     protected void onResume(){super.onResume();Updater.maybeResume(this);}
@@ -1515,6 +1516,41 @@ public class MainActivity extends Activity {
         // ===== التقويم الأكاديمي: حدود الفصلين + الإجازات =====
         setCard.addView(tv("📅 التقويم الأكاديمي (الفصلان والإجازات)",16,C_TEXT,true));
         setCard.addView(tv("حدّد الأسبوع الأول والأخير في كل فصل دراسي وأيام العطل والإجازات؛ تُحسب منها أسابيع الحضور والغياب ودرجات انضباط الصف، وأسابيع الإجازة الكاملة لا تُرقَّم.",12,C_MUTED,false));
+        // ===== مصدر التقويم الأكاديمي من الإنترنت: سعودي / مصري =====
+        setCard.addView(tv("🌐 مصدر التقويم الأكاديمي من الإنترنت",15,C_TEXT,true));
+        setCard.addView(tv("اختر التقويم السعودي أو المصري وسيجلبه التطبيق من الإنترنت ويحدّثه تلقائيًا: حدود الفصلين والعطل والأعياد والإجازات المطولة تنزل في «العطل والإجازات» وتتفعّل في حضور وغياب الطلاب، وفترات الاختبارات تنزل في التقويم المدرسي، وتُحسب أسابيع الدراسة منها. تعديلاتك اليدوية محفوظة ولا تُمس.",12,C_MUTED,false));
+        LinearLayout calSrcRow=rowL();
+        String calCountry=AcademicCalendar.country(this);
+        Button saBtn="sa".equals(calCountry)?primaryBtn("✓ 🇸🇦 التقويم السعودي",TEAL):ghostBtn("🇸🇦 التقويم السعودي",TEAL);
+        Button egBtn="eg".equals(calCountry)?primaryBtn("✓ 🇪🇬 التقويم المصري",ORANGE):ghostBtn("🇪🇬 التقويم المصري",ORANGE);
+        saBtn.setSingleLine(false);egBtn.setSingleLine(false);
+        saBtn.setOnClickListener(v->selectAcademicCountry("sa"));
+        egBtn.setOnClickListener(v->selectAcademicCountry("eg"));
+        calSrcRow.addView(saBtn);calSrcRow.addView(egBtn);setCard.addView(calSrcRow);
+        if(!calCountry.isEmpty()){
+            int[] calCounts=AcademicCalendar.counts(this);
+            String calInfo=tr("التقويم المستخدم: ")+tr("sa".equals(calCountry)?"السعودي":"المصري")
+                +" "+AcademicCalendar.academicYear(this)
+                +"\n"+tr("المصدر: ")+AcademicCalendar.sourceName(this)
+                +(AcademicCalendar.dataUpdated(this).isEmpty()?"":"\n"+tr("بيانات التقويم محدثة بتاريخ: ")+AcademicCalendar.dataUpdated(this))
+                +(AcademicCalendar.lastUpdatedText(this).isEmpty()?"":"\n"+tr("آخر تحديث من الإنترنت: ")+AcademicCalendar.lastUpdatedText(this))
+                +("offline".equals(AcademicCalendar.lastStatus(this))?"\n"+tr("آخر محاولة لم تتصل بالإنترنت — تُستخدم آخر نسخة محفوظة في التطبيق."):"")
+                +"\n"+tr("من التقويم: ")+calCounts[0]+tr(" إجازة/عطلة مفعّلة في الحضور، و")+calCounts[1]+tr(" فترة اختبارات في التقويم المدرسي.");
+            setCard.addView(tvRaw(calInfo,13,C_MUTED,false));
+            LinearLayout calAutoRow=rowL();
+            calAutoRow.addView(tv("التحديث التلقائي من الإنترنت (يوميًا)",14,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+            Switch calAutoSw=styledSwitch();calAutoSw.setChecked(AcademicCalendar.autoUpdate(this));
+            calAutoSw.setOnCheckedChangeListener((b,chk)->{AcademicCalendar.setAutoUpdate(this,chk);
+                Toast.makeText(this,tr(chk?"التحديث التلقائي للتقويم مفعّل":"التحديث التلقائي للتقويم متوقف"),Toast.LENGTH_SHORT).show();});
+            calAutoRow.addView(calAutoSw);setCard.addView(calAutoRow);
+            Button calRefresh=primaryBtn("🔄 تحديث التقويم الآن من الإنترنت",PURPLE);
+            calRefresh.setLayoutParams(fullW(52));calRefresh.setSingleLine(false);
+            calRefresh.setOnClickListener(v->{calRefresh.setEnabled(false);calRefresh.setText(tr("جارٍ تحديث التقويم من الإنترنت…"));
+                AcademicCalendar.refresh(this,(ok,msg)->{syncHolidayEvents();scheduleAllAsync();
+                    Toast.makeText(this,tr("online".equals(msg)?"حُدّث التقويم الأكاديمي من الإنترنت ✅ وطُبّق تلقائيًا":"تعذر الاتصال بالإنترنت — طُبّقت آخر نسخة محفوظة في التطبيق"),Toast.LENGTH_LONG).show();
+                    showTabInPlace();});});
+            setCard.addView(calRefresh);
+        }
         setCard.addView(termDateRow(1,true));
         setCard.addView(termDateRow(1,false));
         setCard.addView(termDateRow(2,true));
@@ -1536,7 +1572,9 @@ public class MainActivity extends Activity {
             delH.setOnClickListener(v->confirmDelete("حذف إجازة",
                 "هل تريد حذف إجازة «"+fh.name+"» ("+shortDate(fh.start)+" – "+shortDate(fh.end)+")؟ ستُحذف أيضًا من التقويم المدرسي ولن تُحتسب إجازة في حضور وغياب الطلاب.",
                 ()->{java.util.List<Store.Holiday> l=Store.holidays(this);
-                    l.removeIf(x->x.id==fh.id);Store.saveHolidays(this,l);removeLinkedEvent(fh);scheduleAllAsync();
+                    l.removeIf(x->x.id==fh.id);Store.saveHolidays(this,l);
+                    if(fh.source!=null&&fh.source.contains(":"))AcademicCalendar.suppress(this,fh.source.substring(fh.source.indexOf(':')+1));
+                    removeLinkedEvent(fh);scheduleAllAsync();
                     Toast.makeText(this,tr("حُذفت الإجازة"),Toast.LENGTH_SHORT).show();showTabInPlace();}));
             hr.addView(delH);setCard.addView(hr);
         }
@@ -1703,6 +1741,14 @@ public class MainActivity extends Activity {
     }
 
     // ===== التقويم الأكاديمي: إدخال يدوي أو من صورة =====
+    /** اختيار دولة التقويم: تطبيق فوري ثم تحديث من الإنترنت */
+    void selectAcademicCountry(String country){
+        boolean ok=AcademicCalendar.selectCountry(this,country);
+        syncHolidayEvents();scheduleAllAsync();
+        Toast.makeText(this,tr(ok?("sa".equals(country)?"طُبّق التقويم الأكاديمي السعودي ✅":"طُبّق التقويم الأكاديمي المصري ✅"):"تعذر تطبيق التقويم"),Toast.LENGTH_LONG).show();
+        showTabInPlace();
+        AcademicCalendar.refresh(this,(ok2,msg)->{if(ok2){syncHolidayEvents();scheduleAllAsync();showTabInPlace();}});
+    }
     LinearLayout termDateRow(int term,boolean isStart){
         LinearLayout r=rowL();
         String label=(term==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني")
@@ -1716,7 +1762,7 @@ public class MainActivity extends Activity {
             if(sc==null)sc=Calendar.getInstance();
             new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{
                 String iso=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);
-                if(isStart)Store.setTermStart(this,term,iso);else Store.setTermEnd(this,term,iso);
+                if(isStart)Store.setTermStart(this,term,iso);else Store.setTermEnd(this,term,iso);AcademicCalendar.markTermManual(this);
                 if(Store.termEnd(this,term).compareTo(Store.termStart(this,term))<0)
                     Toast.makeText(this,tr("تنبيه: نهاية الفصل قبل بدايته — راجع التواريخ"),Toast.LENGTH_LONG).show();
                 stuAttWeek=Store.weekOfDate(this,stuDate.isEmpty()?todayStr():stuDate);
@@ -3436,22 +3482,25 @@ public class MainActivity extends Activity {
         java.util.List<Store.Holiday> l=Store.holidays(this);
         for(Store.Holiday h:l){
             if(h.id==o.optLong("id")){h.name=o.optString("title");h.start=start;h.end=end;h.kind=o.optString("kind");
+                if(!o.optString("calSource").isEmpty())h.source=o.optString("calSource");
                 Store.saveHolidays(this,l);return;}
             if(h.name.equals(o.optString("title"))&&h.start.equals(start)&&h.end.equals(end))return;}
         Store.Holiday h=new Store.Holiday();h.id=o.optLong("id");h.name=o.optString("title");
-        h.start=start;h.end=end;h.kind=o.optString("kind");l.add(h);Store.saveHolidays(this,l);
+        h.start=start;h.end=end;h.kind=o.optString("kind");h.source=o.optString("calSource");l.add(h);Store.saveHolidays(this,l);
     }
     /** إجازة من الإعدادات ← حدث في التقويم المدرسي (نفس المعرّف، بلا تكرار) */
     void syncHolidayToEvent(Store.Holiday h){
         org.json.JSONArray a=Store.jsonArray(this,"events");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
-            if(o.optLong("id")==h.id){try{o.put("kind",h.kind);o.put("title",h.name);o.put("date",h.start);o.put("endDate",h.end);}catch(Exception ignored){}
+            if(o.optLong("id")==h.id){try{o.put("kind",h.kind);o.put("title",h.name);o.put("date",h.start);o.put("endDate",h.end);
+                if(h.source!=null&&h.source.contains(":"))o.put("calSource",h.source);}catch(Exception ignored){}
                 Store.putJsonArray(this,"events",a);return;}
             if(isHolidayKind(o.optString("kind"))&&o.optString("title").equals(h.name)
                 &&o.optString("date").equals(h.start)&&o.optString("endDate",o.optString("date")).equals(h.end))return;}
         try{org.json.JSONObject o=new org.json.JSONObject();
             o.put("id",h.id);o.put("kind",h.kind);o.put("title",h.name);o.put("notes","");
             o.put("date",h.start);o.put("endDate",h.end);o.put("remindDays",1);
+            if(h.source!=null&&h.source.contains(":"))o.put("calSource",h.source);
             a.put(o);Store.putJsonArray(this,"events",a);}catch(Exception ignored){}
     }
     void removeLinkedHoliday(org.json.JSONObject o){
@@ -3501,7 +3550,10 @@ public class MainActivity extends Activity {
                 org.json.JSONArray cur=Store.jsonArray(this,"events");
                 for(int k=0;k<cur.length();k++){org.json.JSONObject x=cur.optJSONObject(k);
                     if(x!=null&&x.optLong("id")!=id)keep.put(x);}
-                Store.putJsonArray(this,"events",keep);if(isHolidayKind(o.optString("kind")))removeLinkedHoliday(o);scheduleAllAsync();showTabInPlace();}));
+                Store.putJsonArray(this,"events",keep);
+                if(!o.optString("calSource").isEmpty()&&o.optString("calSource").contains(":"))
+                    AcademicCalendar.suppress(this,o.optString("calSource").substring(o.optString("calSource").indexOf(':')+1));
+                if(isHolidayKind(o.optString("kind")))removeLinkedHoliday(o);scheduleAllAsync();showTabInPlace();}));
             row.addView(del);c.addView(row);
         }
         if(shown==0)c.addView(tv("لا فعاليات قادمة. أضف إجازة أو عطلة مطولة أو إجازة قومية أو اختبارًا أو فعالية وسيصلك تنبيه قبلها، والعطل والإجازات تنزل تلقائيًا في إعدادات البرنامج وتتفعّل في حضور وغياب الطلاب.",13,C_MUTED,false));
@@ -5431,7 +5483,7 @@ void importStudentNamesExcel(Uri uri){
         String[][] steps={
             {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم. اضغطه للذهاب لمتابعة الطلاب."},
             {"🙋 من أنا؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
-            {"📅 أسابيع الدراسة","من الإعدادات حدّد الأسبوع الأول والأخير لكل فصل والعطل والإجازات (يدويًا أو بصورة). متابعة الطلاب لا تفتح قبل ذلك."},
+            {"📅 أسابيع الدراسة","من الإعدادات اختر التقويم السعودي أو المصري ليُجلب من الإنترنت ويُحدَّث تلقائيًا (أو حدّد الأسابيع يدويًا أو بصورة). متابعة الطلاب لا تفتح قبل تحديد الأسابيع."},
             {"👥 أسماء الطلاب","استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ."},
             {"✓× الحضور والغياب","اختر الفصل الدراسي والأسبوع واليوم، واضغط ✓/× أو اسحب البطاقة. من إشعار الحصة اضغط «سجّل حضور الفصل» ليفتح الفصل واليوم جاهزين."},
             {"⭐ انضباط الصف","سلوك ومشاركة وواجب أسبوعيًا من ٥ مع ملاحظة مكتوبة عن كل طالب تظهر في التقارير."},

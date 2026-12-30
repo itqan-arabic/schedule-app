@@ -55,7 +55,7 @@ public class Store {
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
     public static int attWeek(Context c){return Math.max(1,Math.min(totalWeeks(c),prefs(c).getInt("attWeek",1)));}
     // ===== التقويم الأكاديمي: فصلان دراسيان + إجازات، أسابيع الأحد–الخميس =====
-    public static class Holiday{public long id;public String name="",start="",end="",kind="إجازة";}
+    public static class Holiday{public long id;public String name="",start="",end="",kind="إجازة",source="";}
     public static class WeekInfo{public int num,term,termWeek;public String start="",end="";
         public boolean[] holidayDay=new boolean[5];public String[] holidayName=new String[5];
         public boolean partialHoliday(){for(boolean b:holidayDay)if(b)return true;return false;}}
@@ -101,8 +101,12 @@ public class Store {
         return addDays(termStart(c,term),13*7+4);}
     public static void setTermStart(Context c,int term,String v){
         if(v==null||!v.matches("\\d{4}-\\d{2}-\\d{2}"))return;
-        prefs(c).edit().putString(term==1?"term1Start":"term2Start",sundayOf(v))
+        prefs(c).edit().putString(term==1?"term1Start":"term2Start",v)
             .putString("schoolYearStart",termStart(c,1)).apply();}
+    /** بداية الفصل كما هي (قد تكون سبتًا في التقويم المصري) */
+    public static String termStartExact(Context c,int term){
+        String v=prefDate(c,term==1?"term1Start":"term2Start","");
+        return v.isEmpty()?termStart(c,term):v;}
     public static void setTermEnd(Context c,int term,String v){
         if(v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}"))
             prefs(c).edit().putString(term==1?"term1End":"term2End",v).apply();}
@@ -113,7 +117,7 @@ public class Store {
         try{JSONArray a=new JSONArray(prefs(c).getString("holidays","[]"));
             for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;
                 Holiday h=new Holiday();h.id=o.optLong("id",i+1);h.name=o.optString("name");
-                h.start=o.optString("start");h.end=o.optString("end",h.start);h.kind=o.optString("kind","إجازة");if(h.kind.isEmpty())h.kind="إجازة";
+                h.start=o.optString("start");h.end=o.optString("end",h.start);h.kind=o.optString("kind","إجازة");if(h.kind.isEmpty())h.kind="إجازة";h.source=o.optString("source","");
                 if(parseDate(h.start)!=null&&parseDate(h.end)!=null)out.add(h);}}catch(Exception ignored){}
         Collections.sort(out,(x,y)->x.start.compareTo(y.start));
         calCacheKey=key;calCacheHolidays=new ArrayList<>(out);calCacheWeeks=null;
@@ -121,7 +125,7 @@ public class Store {
     public static void saveHolidays(Context c,List<Holiday> list){
         JSONArray a=new JSONArray();
         for(Holiday h:list){JSONObject o=new JSONObject();
-            try{o.put("id",h.id);o.put("name",h.name);o.put("start",h.start);o.put("end",h.end);o.put("kind",h.kind);}catch(Exception ignored){}
+            try{o.put("id",h.id);o.put("name",h.name);o.put("start",h.start);o.put("end",h.end);o.put("kind",h.kind);o.put("source",h.source==null?"":h.source);}catch(Exception ignored){}
             a.put(o);}
         prefs(c).edit().putString("holidays",a.toString()).apply();}
     public static String holidayNameOn(Context c,String date){
@@ -143,7 +147,7 @@ public class Store {
                 boolean allHoliday=true;
                 for(int d=0;d<5;d++){String dt=addDays(w.start,d);
                     w.holidayName[d]=holidayNameOn(c,dt);w.holidayDay[d]=!w.holidayName[d].isEmpty();
-                    if(dt.compareTo(termEnd(c,term))>0){w.holidayDay[d]=true;if(w.holidayName[d].isEmpty())w.holidayName[d]="خارج الفصل";}
+                    if(dt.compareTo(termEnd(c,term))>0||dt.compareTo(termStartExact(c,term))<0){w.holidayDay[d]=true;if(w.holidayName[d].isEmpty())w.holidayName[d]="خارج الفصل";}
                     if(!w.holidayDay[d])allHoliday=false;}
                 if(!allHoliday){w.num=++num;w.termWeek=++tw;out.add(w);}
                 cur.add(Calendar.DAY_OF_YEAR,7);}}
@@ -220,7 +224,9 @@ public class Store {
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
             s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));s.put("schoolYearStart",schoolYearStart(c));
             s.put("term1Start",termStart(c,1));s.put("term1End",termEnd(c,1));s.put("term2Start",termStart(c,2));s.put("term2End",termEnd(c,2));
-            JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);ho.put("kind",h.kind);hol.put(ho);}s.put("holidays",hol);
+            s.put("calCountry",prefs(c).getString("calCountry",""));s.put("calAutoUpdate",prefs(c).getBoolean("calAutoUpdate",true));
+            s.put("calSuppressed",prefs(c).getString("calSuppressed","[]"));s.put("calTermManual",prefs(c).getBoolean("calTermManual",false));
+            JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);ho.put("kind",h.kind);ho.put("source",h.source==null?"":h.source);hol.put(ho);}s.put("holidays",hol);
             root.put("settings",s);
             return root.toString(2);
         }catch(Exception e){return null;}
@@ -264,6 +270,10 @@ public class Store {
                 for(String k:new String[]{"term1Start","term1End","term2Start","term2End"})
                     if(s.has(k))ed.putString(k,s.optString(k,""));
                 if(s.has("holidays"))ed.putString("holidays",s.optJSONArray("holidays")==null?"[]":s.optJSONArray("holidays").toString());
+                if(s.has("calCountry"))ed.putString("calCountry",s.optString("calCountry",""));
+                if(s.has("calAutoUpdate"))ed.putBoolean("calAutoUpdate",s.optBoolean("calAutoUpdate",true));
+                if(s.has("calSuppressed"))ed.putString("calSuppressed",s.optString("calSuppressed","[]"));
+                if(s.has("calTermManual"))ed.putBoolean("calTermManual",s.optBoolean("calTermManual",false));
             }
             ed.apply();
             jsonRawCache.clear();jsonArrCache.clear();jsonObjCache.clear();calCacheKey=null;

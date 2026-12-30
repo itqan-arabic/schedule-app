@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "updated": "2026-12-30",
+  "note": "Maintained from official ministry calendars; expected (tentative) dates are labelled and auto-update when revised.",
+  "countries": {
+    "sa": {
+      "nameAr": "السعودي", "nameEn": "Saudi", "academicYear": "2026/2027 (1448/1449هـ)",
+      "sourceAr": "وزارة التعليم السعودية — التقويم الدراسي", "sourceEn": "Saudi Ministry of Education — Academic Calendar",
+      "sourceUrl": "https://moe.gov.sa/ar/education/academic-calendar",
+      "term1Start": "2026-08-23", "term1End": "2027-01-07",
+      "term2Start": "2027-01-17", "term2End": "2027-06-24",
+      "holidays": [
+        {"key":"sa-national-2627","name":"إجازة اليوم الوطني","nameEn":"National Day holiday","kind":"إجازة قومية","start":"2026-09-23","end":"2026-09-26"},
+        {"key":"sa-autumn-2627","name":"إجازة الخريف (منتصف الفصل الأول)","nameEn":"Autumn break (mid Term 1)","kind":"عطلة مطولة","start":"2026-11-20","end":"2026-11-28"},
+        {"key":"sa-midyear-2627","name":"إجازة منتصف العام الدراسي","nameEn":"Mid-year break","kind":"عطلة مطولة","start":"2027-01-08","end":"2027-01-16"},
+        {"key":"sa-founding-2627","name":"إجازة يوم التأسيس","nameEn":"Founding Day holiday","kind":"إجازة قومية","start":"2027-02-19","end":"2027-02-22"},
+        {"key":"sa-fitr-2627","name":"إجازة عيد الفطر","nameEn":"Eid al-Fitr holiday","kind":"عطلة مطولة","start":"2027-02-26","end":"2027-03-13"},
+        {"key":"sa-adha-2627","name":"إجازة عيد الأضحى","nameEn":"Eid al-Adha holiday","kind":"عطلة مطولة","start":"2027-05-07","end":"2027-05-22"}
+      ],
+      "exams": [
+        {"key":"sa-exam1-2627","name":"الاختبارات النهائية للفصل الدراسي الأول","nameEn":"Term 1 final exams","start":"2027-01-03","end":"2027-01-07"},
+        {"key":"sa-exam2-2627","name":"الاختبارات النهائية للفصل الدراسي الثاني (متوقعة)","nameEn":"Term 2 final exams (expected)","start":"2027-06-20","end":"2027-06-24","tentative":true}
+      ]
+    },
+    "eg": {
+      "nameAr": "المصري", "nameEn": "Egyptian", "academicYear": "2026/2027",
+      "sourceAr": "وزارة التربية والتعليم والتعليم الفني المصرية — الخريطة الزمنية", "sourceEn": "Egyptian Ministry of Education — Academic timeline",
+      "sourceUrl": "https://www.facebook.com/egypt.moe/posts/pfbid0JPnBnf3H3zf3CBpSnQyz8NSPoB72Afb5ZT7DyoJT9zQf1SvGaVZyQAyFQuADD5Gpl",
+      "term1Start": "2026-09-12", "term1End": "2027-01-21",
+      "term2Start": "2027-02-06", "term2End": "2027-06-24",
+      "holidays": [
+        {"key":"eg-october-2627","name":"عيد القوات المسلحة (انتصار أكتوبر)","nameEn":"Armed Forces Day (October victory)","kind":"إجازة قومية","start":"2026-10-06","end":"2026-10-06"},
+        {"key":"eg-christmas-2627","name":"عيد الميلاد المجيد","nameEn":"Coptic Christmas","kind":"إجازة قومية","start":"2027-01-07","end":"2027-01-07"},
+        {"key":"eg-midyear-2627","name":"إجازة نصف العام الدراسي","nameEn":"Mid-year break","kind":"عطلة مطولة","start":"2027-01-23","end":"2027-02-04"},
+        {"key":"eg-jan25-2627","name":"عيد الشرطة وثورة 25 يناير","nameEn":"Police Day and 25 January Revolution","kind":"إجازة قومية","start":"2027-01-25","end":"2027-01-25"},
+        {"key":"eg-fitr-2627","name":"عيد الفطر المبارك (متوقع — حسب رؤية الهلال)","nameEn":"Eid al-Fitr (expected — moon sighting)","kind":"عطلة مطولة","start":"2027-03-09","end":"2027-03-11","tentative":true},
+        {"key":"eg-sinai-2627","name":"عيد تحرير سيناء","nameEn":"Sinai Liberation Day","kind":"إجازة قومية","start":"2027-04-25","end":"2027-04-25"},
+        {"key":"eg-labour-2627","name":"عيد العمال","nameEn":"Labour Day","kind":"إجازة قومية","start":"2027-05-01","end":"2027-05-01"},
+        {"key":"eg-sham-2627","name":"شم النسيم","nameEn":"Sham El-Nessim","kind":"إجازة قومية","start":"2027-05-03","end":"2027-05-03"},
+        {"key":"eg-adha-2627","name":"وقفة عرفات وعيد الأضحى (متوقع — حسب رؤية الهلال)","nameEn":"Arafah Day and Eid al-Adha (expected — moon sighting)","kind":"عطلة مطولة","start":"2027-05-15","end":"2027-05-19","tentative":true},
+        {"key":"eg-hijri-2627","name":"رأس السنة الهجرية (متوقع)","nameEn":"Islamic New Year (expected)","kind":"إجازة قومية","start":"2027-06-06","end":"2027-06-06","tentative":true}
+      ],
+      "exams": [
+        {"key":"eg-exam1-transfer-2627","name":"امتحانات الفصل الأول لصفوف النقل","nameEn":"Term 1 transfer-grade exams","start":"2027-01-09","end":"2027-01-14"},
+        {"key":"eg-exam1-prep-2627","name":"امتحانات الشهادة الإعدادية — الفصل الأول","nameEn":"Preparatory certificate exams — Term 1","start":"2027-01-16","end":"2027-01-21"},
+        {"key":"eg-exam2-transfer-2627","name":"امتحانات نهاية العام لصفوف النقل","nameEn":"End-of-year transfer-grade exams","start":"2027-05-22","end":"2027-05-27"},
+        {"key":"eg-exam2-prep-2627","name":"امتحانات الشهادة الإعدادية — نهاية العام","nameEn":"Preparatory certificate exams — end of year","start":"2027-05-29","end":"2027-06-03"},
+        {"key":"eg-exam-diploma-2627","name":"امتحانات الدبلومات الفنية (الدور الأول)","nameEn":"Technical diploma exams (first round)","start":"2027-05-29","end":"2027-06-10"},
+        {"key":"eg-exam-bac-2627","name":"امتحانات الصف الثاني بنظام البكالوريا (الدور الأول)","nameEn":"Second-year baccalaureate exams (first round)","start":"2027-06-12","end":"2027-06-22"},
+        {"key":"eg-exam-thanaweya-2627","name":"امتحانات الثانوية العامة (الدور الأول)","nameEn":"General secondary exams (first round)","start":"2027-06-26","end":"2027-07-21"}
+      ]
+    }
+  }
+}
