@@ -121,7 +121,7 @@ public class WidgetCommon {
         if(!create) return null;
         org.json.JSONObject o=new org.json.JSONObject();
         try{o.put("id",System.currentTimeMillis());o.put("date",date);o.put("week",Store.weekOfDate(c,date));o.put("class",cls);
-            o.put("subject","");o.put("marks",new org.json.JSONObject());
+            o.put("subject","");o.put("triState",1);o.put("marks",new org.json.JSONObject());
             o.put("participation",new org.json.JSONObject());o.put("homework",new org.json.JSONObject());}
         catch(Exception ignored){}
         a.put(o);Store.putJsonArray(c,"studentRecords",a);
@@ -132,14 +132,28 @@ public class WidgetCommon {
         org.json.JSONObject m=rec.optJSONObject(field);
         return m==null?def:m.optInt(name,def);
     }
-    /** تبديل حضور طالب اليوم ✓/× من الويدجت */
+    /** حضور ثلاثي: ‎-1 غير مسجل / 0 حاضر / 1 غائب (سجل قديم بلا triState: الغائب عن marks حاضر ضمنيًا كما كان) */
+    public static int attMark(org.json.JSONObject rec,String name){
+        if(rec==null)return -1;
+        org.json.JSONObject m=rec.optJSONObject("marks");
+        if(m==null||!m.has(name))return rec.optInt("triState",0)==1?-1:0;
+        int v=m.optInt(name,-1);
+        return v==1?1:v==0?0:-1;
+    }
+    /** تبديل حضور طالب اليوم من الويدجت: غير مسجل ← ✓ حاضر ← × غائب ← غير مسجل */
     public static void toggleAttendance(Context c,String cls,String student){
         org.json.JSONObject rec=todayRecord(c,cls,true);
         if(rec==null) return;
         try{
             org.json.JSONObject m=rec.optJSONObject("marks");
             if(m==null){m=new org.json.JSONObject();rec.put("marks",m);}
-            m.put(student,m.optInt(student,0)==1?0:1);
+            if(rec.optInt("triState",0)!=1){ // تثبيت الحاضرين ضمنيًا في السجل القديم أول مرة
+                for(String n:Store.students(c,cls))if(!m.has(n))m.put(n,0);
+                rec.put("triState",1);
+            }
+            int cur=attMark(rec,student);
+            int nm=cur<0?0:cur==0?1:-1;
+            if(nm<0)m.remove(student);else m.put(student,nm);
         }catch(Exception ignored){}
         org.json.JSONArray a=Store.jsonArray(c,"studentRecords");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
@@ -163,12 +177,15 @@ public class WidgetCommon {
         }else if(kind==STUDENTS){
             List<String> students=Store.students(c,value);
             org.json.JSONObject rec=todayRecord(c,value,false);
-            int absent=0;
-            for(String n:students) if(recInt(rec,"marks",n,0)==1) absent++;
+            int present=0,absent=0,notRec=0;
+            for(String n:students){int mk=attMark(rec,n);
+                if(mk==1)absent++;else if(mk==0)present++;else notRec++;}
             rv.setTextViewText(R.id.widget_title,icon+Lang.tr("طلاب الفصل")+" "+value);
-            rv.setTextViewText(R.id.widget_subject,todayStr()+"  •  ✓ "+(students.size()-absent)
-                +" "+Lang.tr("حاضر")+"  •  × "+absent+" "+Lang.tr("غائب"));
-            rv.setTextViewText(R.id.widget_detail,Lang.tr("اضغط ✓/× للحضور، والاسم للمشاركات والواجب والدرجات"));
+            rv.setTextViewText(R.id.widget_subject,todayStr()+"  •  "+Lang.tr("سُجّل ")
+                +(present+absent)+Lang.tr(" من ")+students.size()
+                +"  •  ✓ "+present+" "+Lang.tr("حاضر")+"  •  × "+absent+" "+Lang.tr("غائب")
+                +"  •  — "+notRec+" "+Lang.tr("غير مسجل"));
+            rv.setTextViewText(R.id.widget_detail,Lang.tr("اضغط —/✓/× لتبديل الحضور، والاسم للمشاركات والواجب والدرجات"));
             rv.setTextViewText(R.id.widget_empty,students.isEmpty()
                 ?Lang.tr("لا طلاب مسجلون لهذا الفصل بعد — افتح التطبيق وأضف الأسماء"):"");
         }else{

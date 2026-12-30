@@ -74,10 +74,61 @@ public class GridExport {
         int h=m/60,mm=m%60; int h12=h%12; if(h12==0)h12=12;
         return h12+":"+String.format(Locale.US,"%02d",mm);
     }
+    /** خانات زمنية حقيقية من أوقات الحصص الفعلية لأيام مجموعة واحدة:
+        تجميع بدايات متقاربة (≤15 دقيقة) واختيار البداية/النهاية الأكثر تكرارًا لكل خانة */
+    static List<int[]> timeSlots(List<Store.Entry> ref,int[] days){
+        List<Store.Entry> es=new ArrayList<>();
+        for(Store.Entry e:ref)for(int d:days)if(e.day==d&&e.end>e.start)es.add(e);
+        Collections.sort(es,(a,b)->a.start-b.start);
+        List<List<Store.Entry>> clusters=new ArrayList<>();
+        for(Store.Entry e:es){
+            if(!clusters.isEmpty()){
+                List<Store.Entry> last=clusters.get(clusters.size()-1);
+                int modal=modalVal(last,true);
+                if(Math.abs(e.start-modal)<=15){last.add(e);continue;}
+            }
+            List<Store.Entry> c=new ArrayList<>();c.add(e);clusters.add(c);
+        }
+        List<int[]> out=new ArrayList<>();
+        for(List<Store.Entry> c:clusters)out.add(new int[]{modalVal(c,true),modalVal(c,false)});
+        Collections.sort(out,(a,b)->a[0]-b[0]);
+        return out;
+    }
+    static int modalVal(List<Store.Entry> es,boolean start){
+        Map<Integer,Integer> freq=new HashMap<>();int best=es.get(0).start,bestF=-1;
+        for(Store.Entry e:es){int v=start?e.start:e.end;
+            int f=freq.getOrDefault(v,0)+1;freq.put(v,f);
+            if(f>bestF){bestF=f;best=v;}}
+        return best;
+    }
+    /** خانة حصة حسب وقت بدايتها الفعلي (أقرب خانة)، أو ‎-1 */
+    static int slotIndex(List<int[]> slots,int start){
+        int best=-1,bestDiff=Integer.MAX_VALUE;
+        for(int i=0;i<slots.size();i++){
+            int diff=Math.abs(slots.get(i)[0]-start);
+            if(diff<bestDiff){bestDiff=diff;best=i;}
+        }
+        return bestDiff<=25?best:-1; // أقرب خانة: لا تختفي حصة لاختلاف بسيط في بدايتها
+    }
+    static String ordinal(int i){
+        String[] o={"1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th"};
+        return i<o.length?o[i]:(i+1)+"th";
+    }
     public static void draw(Canvas cv,int W,int H,List<Store.Entry> list,String title){
-        draw(cv,W,H,list,title,null);
+        draw(cv,W,H,list,title,null,null);
     }
     public static void draw(Canvas cv,int W,int H,List<Store.Entry> list,String title,String subtitle){
+        draw(cv,W,H,list,title,subtitle,null);
+    }
+    /** axisRef: كل حصص المدرسة لبناء محور الوقت (حتى تظهر الخانات الفارغة لمعلم/فصل بعينه) */
+    public static void draw(Canvas cv,int W,int H,List<Store.Entry> list,String title,String subtitle,
+                            List<Store.Entry> axisRef){
+        List<Store.Entry> ref=(axisRef==null||axisRef.isEmpty())?list:axisRef;
+        List<int[]> slotsA=timeSlots(ref,new int[]{0,1,4});
+        List<int[]> slotsB=timeSlots(ref,new int[]{2,3});
+        if(slotsA.isEmpty())slotsA=slotsB;
+        if(slotsB.isEmpty())slotsB=slotsA;
+        int periods=Math.max(1,Math.max(slotsA.size(),slotsB.size()));
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(Color.WHITE); cv.drawRect(0,0,W,H,p);
         float margin=W*0.018f;
@@ -101,18 +152,25 @@ public class GridExport {
         cv.drawRoundRect(banner,14,14,p);p.setStyle(Paint.Style.FILL);
         p.setColor(Color.rgb(192,57,43));p.setTextSize(H*0.023f);
         String bannerText=Lang.en
-            ?"Sunday / Monday / Thursday: "+durA+"-minute lessons  |  Tuesday / Wednesday *: "+durB+"-minute lessons - times differ and are written in each cell"
-            :"الأحد / الاثنين / الخميس: حصص "+durA+" دقيقة  |  الثلاثاء / الأربعاء *: حصص "+durB+" دقيقة - الأوقات مختلفة ومكتوبة داخل كل خلية";
+            ?"Columns are real lesson times ("+durA+" min Sun/Mon/Thu, "+durB+" min Tue/Wed *) - a dashed Free cell is an empty slot"
+            :"الأعمدة بأوقات الحصص الحقيقية ("+durA+" دقيقة أحد/اثنين/خميس، "+durB+" ثلاثاء/أربعاء *) - الخلية المتقطعة «فارغة» خانة خالية";
         drawFitted(cv,bannerText,W/2f,bannerY+bannerH*0.70f,W*0.70f,p);
 
-        // الأعمدة: Assembly,1st,2nd,3rd,4th,Break,5th,6th,7th,8th
-        String[] cols={"Assembly","1st","2nd","3rd","4th","Break","5th","6th","7th","8th"};
-        int[] colPeriod={-1,0,1,2,3,-2,4,5,6,7};
+        // الأعمدة: Assembly ثم خانات الوقت الفعلية، وBreak بعد الحصة الرابعة إن وُجدت خامسة
+        List<String> colsL=new ArrayList<>();List<Integer> colPeriodL=new ArrayList<>();
+        colsL.add("Assembly");colPeriodL.add(-1);
+        for(int i=0;i<periods;i++){
+            if(i==4){colsL.add("Break");colPeriodL.add(-2);}
+            colsL.add(ordinal(i));colPeriodL.add(i);
+        }
+        String[] cols=colsL.toArray(new String[0]);
+        int[] colPeriod=new int[colPeriodL.size()];
+        for(int i=0;i<colPeriod.length;i++)colPeriod[i]=colPeriodL.get(i);
         float dayW=W*0.105f;
         float gridX=margin+dayW;
         float colW=(W-margin-gridX)/cols.length;
         float top=bannerY+bannerH+H*0.035f;
-        float headH=H*0.052f;
+        float headH=H*0.068f;
         float legendH=H*0.085f, footerH=H*0.075f;
         float rowH=(H-top-headH-legendH-footerH-margin)/5f;
         String[] dayEn={"Sunday","Monday","Tuesday *","Wednesday *","Thursday"};
@@ -124,8 +182,23 @@ public class GridExport {
             p.setColor(dark?Color.rgb(44,62,80):Color.rgb(41,128,185));
             RectF rf=new RectF(x+2,top,x+colW-2,top+headH);
             cv.drawRoundRect(rf,8,8,p);
-            p.setColor(Color.WHITE);p.setTextSize(Math.min(headH*0.44f,colW*0.24f));
-            cv.drawText(cols[c],x+colW/2,top+headH*0.66f,p);
+            p.setColor(Color.WHITE);p.setTextSize(Math.min(headH*0.38f,colW*0.24f));
+            cv.drawText(cols[c],x+colW/2,top+headH*0.46f,p);
+            int perH=colPeriod[c];
+            List<int[]> headSlots=!slotsA.isEmpty()?slotsA:slotsB;
+            String headTime="";
+            if(perH>=0&&perH<headSlots.size())
+                headTime=t12(headSlots.get(perH)[0])+"-"+t12(headSlots.get(perH)[1]);
+            else if(perH==-1&&!headSlots.isEmpty())
+                headTime=t12(headSlots.get(0)[0]-15)+"-"+t12(headSlots.get(0)[0]);
+            else if(perH==-2&&headSlots.size()>4)
+                headTime=t12(headSlots.get(3)[1])+"-"+t12(headSlots.get(4)[0]);
+            if(!headTime.isEmpty()){
+                p.setTypeface(Typeface.DEFAULT);
+                p.setTextSize(Math.min(headH*0.30f,colW*0.19f));
+                cv.drawText(headTime,x+colW/2,top+headH*0.84f,p);
+                p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));
+            }
         }
         // الصفوف
         for(int d=0;d<5;d++){
@@ -160,31 +233,40 @@ public class GridExport {
                     p.setTextSize(Math.min(rh*0.18f,colW*0.18f));
                     p.setColor(Color.rgb(120,120,120));
                     String time="";
+                    List<int[]> daySlots=shortDay?slotsB:slotsA;
                     if(per==-1){
-                        int[] first=typicalTime(list,new int[]{d},0);
-                        if(first!=null) time=t12(first[0]-15)+"-"+t12(first[0]);
+                        if(!daySlots.isEmpty()) time=t12(daySlots.get(0)[0]-15)+"-"+t12(daySlots.get(0)[0]);
                     }else{
-                        int[] fourth=typicalTime(list,new int[]{d},3);
-                        int[] fifth=typicalTime(list,new int[]{d},4);
-                        if(fourth!=null&&fifth!=null) time=t12(fourth[1])+"-"+t12(fifth[0]);
+                        if(daySlots.size()>4) time=t12(daySlots.get(3)[1])+"-"+t12(daySlots.get(4)[0]);
                     }
                     if(!time.isEmpty()) cv.drawText(time,x+colW/2,y+rh*0.74f,p);
                     continue;
                 }
-                Store.Entry e=per<de.size()?de.get(per):null;
-                // مداخل إضافية بنفس البداية (أكثر من فصل/معلم)
-                List<Store.Entry> extra=new ArrayList<>();
-                if(e!=null) for(Store.Entry x2:de) if(x2!=e&&x2.start==e.start) extra.add(x2);
+                // مطابقة بالوقت الفعلي لا بترتيب حصص اليوم: غياب حصة لا يزحزح الباقي
+                List<int[]> daySlots2=shortDay?slotsB:slotsA;
+                List<Store.Entry> inSlot=new ArrayList<>();
+                for(Store.Entry x2:de)if(slotIndex(daySlots2,x2.start)==per)inSlot.add(x2);
+                Store.Entry e=inSlot.isEmpty()?null:inSlot.get(0);
+                List<Store.Entry> extra=inSlot.size()>1
+                    ?new ArrayList<>(inSlot.subList(1,inSlot.size())):new ArrayList<>();
                 if(e==null){
-                    p.setColor(Color.rgb(245,245,245));
+                    // خانة فارغة ظاهرة: إطار متقطع + «فارغة» + وقت الخانة لهذا اليوم
+                    p.setColor(Color.rgb(248,250,252));
                     cv.drawRoundRect(cell,10,10,p);
-                    p.setColor(Color.rgb(170,170,170));
-                    p.setTypeface(Typeface.DEFAULT);
-                    p.setTextSize(rh*0.22f);
-                    cv.drawText("–",x+colW/2,y+rh*0.44f,p);
-                    int[] tm=typicalTime(list,shortDay?new int[]{2,3}:new int[]{0,1,4},per);
-                    if(tm!=null){p.setTextSize(Math.min(rh*0.17f,colW*0.17f));
-                        cv.drawText(t12(tm[0])+"-"+t12(tm[1]),x+colW/2,y+rh*0.74f,p);}
+                    p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(148,163,184));
+                    p.setStrokeWidth(2f);
+                    p.setPathEffect(new DashPathEffect(new float[]{8f,6f},0));
+                    cv.drawRoundRect(cell,10,10,p);
+                    p.setPathEffect(null);p.setStyle(Paint.Style.FILL);
+                    p.setColor(Color.rgb(100,116,139));
+                    p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));
+                    p.setTextSize(Math.min(rh*0.20f,colW*0.20f));
+                    cv.drawText(Lang.en?"— Free":"— فارغة",x+colW/2,y+rh*0.44f,p);
+                    if(per<daySlots2.size()){
+                        p.setTypeface(Typeface.DEFAULT);
+                        p.setTextSize(Math.min(rh*0.17f,colW*0.17f));
+                        cv.drawText(t12(daySlots2.get(per)[0])+"-"+t12(daySlots2.get(per)[1]),
+                            x+colW/2,y+rh*0.74f,p);}
                     continue;
                 }
                 int bg=subjectColor(Subjects.display(e.subject));
@@ -244,22 +326,18 @@ public class GridExport {
         float fy=chipY+chipH+H*0.030f;
         p.setTextSize(H*0.021f);
         p.setColor(Color.rgb(192,57,43));
-        drawFitted(cv,timesLine(list,new int[]{2,3},"Tue / Wed"),W/2f,fy,W-margin*2,p);
+        drawFitted(cv,timesLine(ref,new int[]{2,3},"Tue / Wed"),W/2f,fy,W-margin*2,p);
         p.setColor(Color.rgb(27,79,114));
-        drawFitted(cv,timesLine(list,new int[]{0,1,4},"Sun / Mon / Thu"),W/2f,fy+H*0.030f,W-margin*2,p);
+        drawFitted(cv,timesLine(ref,new int[]{0,1,4},"Sun / Mon / Thu"),W/2f,fy+H*0.030f,W-margin*2,p);
     }
-    static String timesLine(List<Store.Entry> list,int[] days,String label){
+    static String timesLine(List<Store.Entry> ref,int[] days,String label){
         StringBuilder sb=new StringBuilder(label+": ");
-        String[] names={"1st","2nd","3rd","4th","5th","6th","7th","8th"};
-        for(int i=0;i<8;i++){
-            int[] tm=typicalTime(list,days,i);
-            if(tm==null) continue;
-            if(i==4){
-                int[] fourth=typicalTime(list,days,3);
-                if(fourth!=null) sb.append("Break ").append(t12(fourth[1])).append("-").append(t12(tm[0])).append(" | ");
-            }
-            sb.append(names[i]).append(' ').append(t12(tm[0])).append('-').append(t12(tm[1]));
-            if(i<7) sb.append(" | ");
+        List<int[]> slots=timeSlots(ref,days);
+        for(int i=0;i<slots.size();i++){
+            int[] tm=slots.get(i);
+            if(i==4)sb.append("Break ").append(t12(slots.get(3)[1])).append("-").append(t12(tm[0])).append(" | ");
+            sb.append(ordinal(i)).append(' ').append(t12(tm[0])).append('-').append(t12(tm[1]));
+            if(i<slots.size()-1) sb.append(" | ");
         }
         return sb.toString();
     }

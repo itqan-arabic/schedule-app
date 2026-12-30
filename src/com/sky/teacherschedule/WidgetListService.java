@@ -44,17 +44,18 @@ public class WidgetListService extends RemoteViewsService {
                 if(pos<0||pos>=students.size()) return null;
                 String name=students.get(pos);
                 org.json.JSONObject rec=WidgetCommon.todayRecord(c,value,false);
-                int mark=WidgetCommon.recInt(rec,"marks",name,0);
+                int mark=WidgetCommon.attMark(rec,name);
                 int part=WidgetCommon.recInt(rec,"participation",name,0);
                 int hw=WidgetCommon.recInt(rec,"homework",name,0);
                 RemoteViews rv=new RemoteViews(c.getPackageName(),R.layout.widget_item_student);
                 rv.setTextViewText(R.id.item_title,(pos+1)+". "+name);
                 rv.setTextViewText(R.id.item_detail,
-                    Lang.tr(mark==1?"غائب":"حاضر")+"  •  "+Lang.tr("المشاركات")+" "+part
+                    Lang.tr(mark==1?"غائب":mark==0?"حاضر":"غير مسجل")+"  •  "+Lang.tr("المشاركات")+" "+part
                     +"  •  "+Lang.tr(hw==1?"الواجب ✓":hw==2?"الواجب ×":"الواجب —"));
-                rv.setTextViewText(R.id.item_toggle,mark==1?"×":"✓");
+                rv.setTextViewText(R.id.item_toggle,mark==1?"×":mark==0?"✓":"—");
                 rv.setInt(R.id.item_toggle,"setBackgroundResource",
-                    mark==1?R.drawable.widget_btn_absent:R.drawable.widget_btn_present);
+                    mark==1?R.drawable.widget_btn_absent:mark==0?R.drawable.widget_btn_present
+                        :R.drawable.widget_btn_unrecorded);
                 // الضغط على الاسم يفتح تبويب الطلاب لهذا الفصل والطالب
                 Intent open=new Intent();
                 open.setAction(WidgetCommon.ACTION_OPEN_STUDENT);
