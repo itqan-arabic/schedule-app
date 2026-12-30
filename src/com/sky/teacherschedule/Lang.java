@@ -170,7 +170,9 @@ public class Lang {
         {"🔔 الجرس","🔔 Bell"},{"🎵 الرنين الهادئ","🎵 Soft chime"},{"⏰ المنبه","⏰ Alarm"},
         {"اضغط أي صوت لسماعه واختياره لتنبيهات الإشراف والحصص.","Tap any sound to hear it and select it for duty and lesson alerts."},
         // ===== المزيد والإعدادات =====
-        {"الإدخال","Input"},{"المخرجات والمشاركة","Output and sharing"},{"الإعدادات","Settings"},
+                {"📊 الإحصائيات","📊 Statistics"},{"◀ السابق","◀ Previous"},{"التالي ▶","Next ▶"},
+        {"💾 صورة","💾 Image"},{"اختر «حفظ الجدول كصورة» أسفل الشبكة","Tap “Save timetable as image” below the grid"},
+{"الإدخال","Input"},{"المخرجات والمشاركة","Output and sharing"},{"الإعدادات","Settings"},
         {"مسح جدول (كاميرا / صورة / PDF)","Scan a timetable (camera / image / PDF)"},
         {"مسح جدول","Scan a timetable"},
         {"مشاركة الجدول كنص","Share timetable as text"},

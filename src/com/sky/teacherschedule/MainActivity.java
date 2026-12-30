@@ -625,6 +625,7 @@ public class MainActivity extends Activity {
         scan.setOnClickListener(v->scanChooser(teachers?"teachers":"students"));
         add.setOnClickListener(v->editDialog(null));
         qa.addView(scan);qa.addView(add);body.addView(qa);
+        if(teachers){body.addView(myTeacherCard());body.addView(shareMySection());}
         if(schoolSub==0)showGridTab(teachers);
         else showPeople(teachers);
     }
@@ -690,6 +691,30 @@ public class MainActivity extends Activity {
         }else{
             body.addView(emptyState("اليوم عطلة أسبوعية","استمتع بيومك، وجدول الأسبوع في تبويبي الطلاب والمعلمين"));
         }
+        // نُقلت من «المزيد»: الإدخال والمشاركة والاحتياطي والتقويم والنسخ الاحتياطي
+        body.addView(sectionTitle("الإدخال والمشاركة"));
+        LinearLayout io1=rowL();
+        Button hAdd=primaryBtn("＋ إضافة حصة يدويًا",NAVY);
+        Button hScan=primaryBtn("مسح جدول (كاميرا / صورة / PDF)",PURPLE);
+        hAdd.setOnClickListener(v->editDialog(null));
+        hScan.setOnClickListener(v->scanChooser("general"));
+        io1.addView(hAdd);io1.addView(hScan);body.addView(io1);
+        LinearLayout io2=rowL();
+        Button hShare=primaryBtn("مشاركة الجدول كنص",TEAL);
+        Button hAll=primaryBtn("تصدير كل الجداول PDF واحد",GREEN);
+        hShare.setOnClickListener(v->shareText());
+        hAll.setOnClickListener(v->exportAllPdf());
+        io2.addView(hShare);io2.addView(hAll);body.addView(io2);
+        body.addView(coversSection(false));
+        body.addView(eventsSection());
+        body.addView(sectionTitle("النسخ الاحتياطي والاستعادة"));
+        LinearLayout bkRow=rowL();
+        Button bkExp=primaryBtn("💾 نسخة احتياطية",TEAL);
+        Button bkImp=primaryBtn("↩ استعادة نسخة",PURPLE);
+        bkExp.setOnClickListener(v->exportBackup());
+        bkImp.setOnClickListener(v->importBackup());
+        bkRow.addView(bkExp);bkRow.addView(bkImp);body.addView(bkRow);
+        body.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
     }
     LinearLayout emptyState(String title,String desc){
         LinearLayout c=card();c.setGravity(Gravity.CENTER);
@@ -807,6 +832,15 @@ public class MainActivity extends Activity {
         }
         for(Store.Entry e:todays) body.addView(lessonCard(e,false));
     }
+    int ac2(boolean teachers){return teachers?BLUE:TEAL;}
+    void stepGrid(int dir){
+        if(gridOptions==null||gridOptions.isEmpty())return;
+        int i=gridOptions.indexOf(gridSelected);
+        i=(i+dir+gridOptions.size())%gridOptions.size();
+        gridSelected=gridOptions.get(i);
+        if(gridSpinner!=null){gridUpdating=true;gridSpinner.setSelection(i);gridUpdating=false;}
+        drawMainGrid();
+    }
     void showGridTab(boolean teachers){
         LinearLayout body=pageBody!=null?pageBody:bodyOf(page());
         body.addView(sectionTitle(teachers?"شبكة جداول المعلمين":"شبكة جداول الطلاب"));
@@ -815,6 +849,12 @@ public class MainActivity extends Activity {
         body.addView(gridSearch);
         LinearLayout spCard=card();spCard.setPadding(dp(8),dp(4),dp(8),dp(4));
         gridSpinner=newSpinner();spCard.addView(gridSpinner);body.addView(spCard);
+        LinearLayout navRow=rowL();
+        Button prevB=ghostBtn("◀ السابق",ac2(teachers));
+        Button nextB=ghostBtn("التالي ▶",ac2(teachers));
+        prevB.setOnClickListener(v->stepGrid(-1));
+        nextB.setOnClickListener(v->stepGrid(1));
+        navRow.addView(prevB);navRow.addView(nextB);body.addView(navRow);
         gridInfo=tv("",14,C_MUTED,true);body.addView(gridInfo);
         LinearLayout imgCard=card();imgCard.setPadding(dp(6),dp(6),dp(6),dp(6));
         gridImage=new ImageView(this);gridImage.setAdjustViewBounds(true);
@@ -884,6 +924,11 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s,int a,int b,int c){}});
         renderPeople(teachers);
     }
+    String teacherSubjects(String teacher){
+        LinkedHashSet<String> subs=new LinkedHashSet<>();
+        for(Store.Entry e:entries)if(e.teacher.equals(teacher))subs.add(subjectName(e.subject));
+        return String.join(" • ",subs);
+    }
     void renderPeople(boolean teachers){
         if(list==null)return;
         list.removeAllViews();
@@ -897,15 +942,22 @@ public class MainActivity extends Activity {
         if(teachers) list.addView(sectionTitle("المعلمون ("+tCount.size()+")"));
         for(Map.Entry<String,Integer> en:tCount.entrySet()){
             if(!teachers)break;
-            if(!q.isEmpty()&&!en.getKey().contains(q))continue;
+            if(!q.isEmpty()&&!en.getKey().toLowerCase(Locale.US).contains(q.toLowerCase(Locale.US))
+                &&!teacherSubjects(en.getKey()).toLowerCase(Locale.US).contains(q.toLowerCase(Locale.US)))continue;
             LinearLayout c=card();LinearLayout r=rowL();
             r.addView(avatarView(dispTeacher(en.getKey()),44));
             LinearLayout texts=col();texts.setPaddingRelative(dp(12),0,0,0);
             texts.addView(tvRaw(dispTeacher(en.getKey()),17,C_TEXT,true));
             texts.addView(tv(en.getValue()+" حصة أسبوعيًا — اضغط لعرض الشبكة",13,C_MUTED,false));
+            texts.addView(tvRaw(teacherSubjects(en.getKey()),12,TEAL,false));
             r.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
-            c.addView(r);
             final String name=en.getKey();
+            Button imgB=ghostBtn("💾 صورة",GREEN);
+            imgB.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(44)));
+            imgB.setOnClickListener(v->{gridSelected="المعلم: "+name;schoolSub=0;switchTab(2);
+                Toast.makeText(this,tr("اختر «حفظ الجدول كصورة» أسفل الشبكة"),Toast.LENGTH_SHORT).show();});
+            r.addView(imgB);
+            c.addView(r);
             c.setOnClickListener(v->{gridSelected="المعلم: "+name;schoolSub=0;switchTab(2);});
             list.addView(c);
         }
@@ -922,8 +974,13 @@ public class MainActivity extends Activity {
             texts.addView(tv("الفصل "+en.getKey(),17,C_TEXT,true));
             texts.addView(tv(en.getValue()+" حصة أسبوعيًا — اضغط لعرض الشبكة",13,C_MUTED,false));
             r.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
-            c.addView(r);
             final String name=en.getKey();
+            Button imgB=ghostBtn("💾 صورة",GREEN);
+            imgB.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(44)));
+            imgB.setOnClickListener(v->{gridSelected="الفصل: "+name;schoolSub=0;switchTab(1);
+                Toast.makeText(this,tr("اختر «حفظ الجدول كصورة» أسفل الشبكة"),Toast.LENGTH_SHORT).show();});
+            r.addView(imgB);
+            c.addView(r);
             c.setOnClickListener(v->{gridSelected="الفصل: "+name;schoolSub=0;switchTab(1);});
             list.addView(c);
         }
@@ -1047,39 +1104,10 @@ public class MainActivity extends Activity {
     }
     void showMore(){
         LinearLayout body=bodyOf(page());
-        body.addView(sectionTitle("الإدخال"));
-        Button add=primaryBtn("＋ إضافة حصة يدويًا",NAVY);
-        add.setLayoutParams(fullW(54));
-        add.setOnClickListener(v->editDialog(null));body.addView(add);
-        Button scan=primaryBtn("مسح جدول (كاميرا / صورة / PDF)",PURPLE);
-        scan.setLayoutParams(fullW(54));
-        scan.setOnClickListener(v->scanChooser("general"));body.addView(scan);
-        Button duty=primaryBtn("مسح جدول إشراف البوابة",ORANGE);
-        duty.setLayoutParams(fullW(54));
-        duty.setOnClickListener(v->dutyChooser());body.addView(duty);
-        body.addView(sectionTitle("المخرجات والمشاركة"));
-        Button share=primaryBtn("مشاركة الجدول كنص",TEAL);
-        share.setLayoutParams(fullW(54));
-        share.setOnClickListener(v->shareText());body.addView(share);
-        Button all=primaryBtn("تصدير كل الجداول PDF واحد",GREEN);
-        all.setLayoutParams(fullW(54));
-        all.setOnClickListener(v->exportAllPdf());body.addView(all);
-        body.addView(coversSection(false));
-        body.addView(myTeacherCard());
-        body.addView(shareMySection());
-        body.addView(attendanceSection());
-        body.addView(gradesSection());
-        body.addView(eventsSection());
-        body.addView(settingsExtraCard());
-        body.addView(sectionTitle("النسخ الاحتياطي والاستعادة"));
-        LinearLayout bkRow=rowL();
-        Button bkExp=primaryBtn("💾 نسخة احتياطية",TEAL);
-        Button bkImp=primaryBtn("↩ استعادة نسخة",PURPLE);
-        bkExp.setOnClickListener(v->exportBackup());
-        bkImp.setOnClickListener(v->importBackup());
-        bkRow.addView(bkExp);bkRow.addView(bkImp);body.addView(bkRow);
-        body.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
+        // «...» للإعدادات والإحصائيات فقط — بقية الأقسام في تبويباتها الخاصة
+        body.addView(sectionTitle("📊 الإحصائيات"));
         body.addView(statsSection());
+        body.addView(settingsExtraCard());
         body.addView(sectionTitle("الإعدادات"));
         LinearLayout setCard=card();
         LinearLayout leadRow=rowL();
@@ -1194,7 +1222,7 @@ public class MainActivity extends Activity {
             }
         }
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.0.1",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.1.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -3048,8 +3076,10 @@ public class MainActivity extends Activity {
             sb.setOnClickListener(v->{if(stuSection!=si){stuSection=si;showTabInPlace();}});
             seg.addView(sb);}
         body.addView(seg);
-        if(stuSection==1){showWeeklySection(body,students);return;}
-        if(stuSection==2){showExamSection(body,students);return;}
+        if(stuSection==1){showWeeklySection(body,students);
+            body.addView(attendanceSection());body.addView(gradesSection());return;}
+        if(stuSection==2){showExamSection(body,students);
+            body.addView(attendanceSection());body.addView(gradesSection());return;}
         org.json.JSONObject rec=studentRecord(false);
         int present=0,absent=0,part=0,hwDone=0;
         for(String n:students){
@@ -3171,6 +3201,7 @@ public class MainActivity extends Activity {
             stuCardsBox.addView(card);
         }
         applyStuFilterSort();refreshStudentSummary();
+        body.addView(attendanceSection());body.addView(gradesSection());
     }
 
     // ===== أقسام الطلاب الثلاثة: حضور / أسبوعي من ٥ / اختبارات =====
@@ -3369,7 +3400,15 @@ public class MainActivity extends Activity {
         stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();showTabInPlace();});
         head.addView(stuUndoBtn);
         head.addView(reportRow());
+        EditText wkSearch=input("🔍 بحث عن طالب");head.addView(wkSearch);
         body.addView(head);
+        final List<LinearLayout> wkCards=new ArrayList<>();final List<String> wkNames=new ArrayList<>();
+        wkSearch.addTextChangedListener(new TextWatcher(){
+            public void afterTextChanged(Editable e){String q=e.toString().trim().toLowerCase(Locale.US);
+                for(int i=0;i<wkCards.size();i++)wkCards.get(i).setVisibility(
+                    q.isEmpty()||wkNames.get(i).toLowerCase(Locale.US).contains(q)?View.VISIBLE:View.GONE);}
+            public void beforeTextChanged(CharSequence a,int b,int c,int d){}
+            public void onTextChanged(CharSequence a,int b,int c,int d){}});
         String[] labels={"🧭 السلوك","🙋 المشاركة","📚 الواجب"};
         String[] fields={"behavior","participation","homework"};
         int idx=0;
@@ -3400,6 +3439,7 @@ public class MainActivity extends Activity {
                 row.addView(minus);row.addView(val);row.addView(plus);
                 card.addView(row);
             }
+            wkCards.add(card);wkNames.add(n);
             body.addView(card);
         }
     }
@@ -3430,7 +3470,15 @@ public class MainActivity extends Activity {
         stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();showTabInPlace();});
         head.addView(stuUndoBtn);
         head.addView(reportRow());
+        EditText exSearch=input("🔍 بحث عن طالب");head.addView(exSearch);
         body.addView(head);
+        final List<LinearLayout> exCards=new ArrayList<>();final List<String> exNames=new ArrayList<>();
+        exSearch.addTextChangedListener(new TextWatcher(){
+            public void afterTextChanged(Editable e){String q=e.toString().trim().toLowerCase(Locale.US);
+                for(int i=0;i<exCards.size();i++)exCards.get(i).setVisibility(
+                    q.isEmpty()||exNames.get(i).toLowerCase(Locale.US).contains(q)?View.VISIBLE:View.GONE);}
+            public void beforeTextChanged(CharSequence a,int b,int c,int d){}
+            public void onTextChanged(CharSequence a,int b,int c,int d){}});
         String[] labels={"كويز ١ /٢٠","كويز ٢ /٢٠","الاختبار النهائي /٤٠"};
         String[] fields={"quiz1","quiz2","final"};
         int idx=0;
@@ -3463,6 +3511,7 @@ public class MainActivity extends Activity {
                 row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
             }
             card.addView(row);
+            exCards.add(card);exNames.add(n);
             body.addView(card);
         }
     }
