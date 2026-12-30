@@ -1755,7 +1755,7 @@ public class MainActivity extends Activity {
         LinearLayout gAbout=settingsGroup(body,"ℹ️ حول التطبيق والتحديث",
             "حول إصدار دليل استخدام تحديث about version guide update");
         LinearLayout about=card();gAbout.addView(about);
-        about.addView(tv("Schedule — إصدار 7.6.2",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 7.6.3",15,C_TEXT,true));
         Button guideB=ghostBtn("📖 دليل الاستخدام السريع",TEAL);
         guideB.setLayoutParams(fullW(52));guideB.setSingleLine(false);
         guideB.setOnClickListener(v->{haptic(v);userGuideDialog();});
@@ -4428,33 +4428,49 @@ public class MainActivity extends Activity {
         hero.addView(tvRaw(weekStatusText(),15,Color.WHITE,true));
         body.addView(hero);
         LinearLayout c=card();
+        // صف واحد: اختيار الفصل وبجانبه التاريخ (في الحضور والانضباط والاختبارات)
         LinearLayout r=rowL();
-        r.addView(tv("الفصل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-        r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}));
-        LinearLayout r2=rowL();
+        LinearLayout classCol=col();
+        classCol.addView(tv("🏫 الفصل",13,C_MUTED,true));
+        Spinner classSp=classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();});
+        classSp.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(52)));
+        classCol.addView(classSp);
+        {LinearLayout.LayoutParams ccp=new LinearLayout.LayoutParams(0,-2,1);
+         ccp.setMargins(dp(4),dp(2),dp(4),dp(2));classCol.setLayoutParams(ccp);}
+        r.addView(classCol);
+        LinearLayout dateCol=col();
+        dateCol.addView(tv("📅 التاريخ",13,C_MUTED,true));
         Button dateB=ghostBtn("",TEAL);
         {Calendar dc=Store.parseDate(stuDate);
          int ddow=dc==null?0:Math.max(0,Math.min(4,dc.get(Calendar.DAY_OF_WEEK)-1));
-         dateB.setText(tr("التاريخ: ")+Lang.day(ddow)+" "+shortDate(stuDate));}
+         dateB.setText(Lang.day(ddow)+" "+shortDate(stuDate));}
+        dateB.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(52)));
+        dateCol.addView(dateB);
+        {LinearLayout.LayoutParams dcp=new LinearLayout.LayoutParams(0,-2,1);
+         dcp.setMargins(dp(4),dp(2),dp(4),dp(2));dateCol.setLayoutParams(dcp);}
+        r.addView(dateCol);
+        c.addView(r);
         dateB.setSingleLine(false);dateB.setEllipsize(null);dateB.setMinHeight(dp(52));
         dateB.setOnClickListener(v->{
             String[] pp=stuDate.split("-");
             new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{
                 stuDate=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);
                 stuAttWeek=Store.weekOfDate(MainActivity.this,stuDate);Store.setAttWeek(MainActivity.this,stuAttWeek);
+                stuWeek=stuAttWeek;Store.WeekInfo dwi=Store.weekInfo(MainActivity.this,stuWeek);
+                if(dwi!=null)stuTerm=dwi.term;
                 Calendar pc=Store.parseDate(stuDate);
                 stuAttDay=pc==null?0:Math.max(0,Math.min(4,pc.get(Calendar.DAY_OF_WEEK)-1));
                 stuUndoStack.clear();showTabInPlace();
             },Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2])).show();});
         EditText subj=input("المادة (اختياري)");subj.setText(stuSubject);
         subj.setMinHeight(dp(52));
-        {LinearLayout.LayoutParams sjp=new LinearLayout.LayoutParams(0,dp(52),1);
+        {LinearLayout.LayoutParams sjp=new LinearLayout.LayoutParams(-1,dp(52));
          sjp.setMargins(dp(4),dp(6),dp(4),dp(6));subj.setLayoutParams(sjp);}
         subj.addTextChangedListener(new TextWatcher(){
             public void afterTextChanged(Editable e){stuSubject=e.toString().trim();}
             public void beforeTextChanged(CharSequence s,int a,int b,int cc){}
             public void onTextChanged(CharSequence s,int a,int b,int cc){}});
-        r2.addView(dateB);r2.addView(subj);if(section==0)c.addView(r2);
+        if(section==0)c.addView(subj); // المادة أسفل صف الفصل والتاريخ بعرض كامل
         body.addView(c);
         List<String> students=stuClass.isEmpty()?new ArrayList<>():Store.students(this,stuClass);
         if(stuClass.isEmpty()||stuClass.equals("—")||students.isEmpty()){
