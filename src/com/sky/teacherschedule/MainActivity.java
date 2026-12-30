@@ -16,7 +16,7 @@ import android.widget.*;
 import java.util.*;
 import java.io.InputStream;
 
-/** Schedule 3.8.2 — جداول الطلاب / جداول المعلمين / الإشراف */
+/** Schedule 3.9.0 — جداول الطلاب / جداول المعلمين / الإشراف */
 public class MainActivity extends Activity {
     // لوحة الألوان
     boolean dark;
@@ -795,14 +795,16 @@ public class MainActivity extends Activity {
         imgCard.addView(hsv);body.addView(imgCard);
         body.addView(subjectLegend());
         LinearLayout er=rowL();
-        Button gPng=primaryBtn("تصدير صورة PNG",GREEN);
-        Button gPdf=primaryBtn("تصدير PDF",ORANGE);
-        er.addView(gPng);er.addView(gPdf);body.addView(er);
+        Button gSave=primaryBtn("💾 حفظ الجدول كصورة",GREEN);
+        Button gShare=ghostBtn("📤 مشاركة كصورة",TEAL);
+        Button gPdf=ghostBtn("تصدير PDF",ORANGE);
+        for(Button b:new Button[]{gSave,gShare,gPdf}){b.setSingleLine(false);b.setTextSize(13*fontScale);}
+        er.addView(gSave);er.addView(gShare);er.addView(gPdf);body.addView(er);
         Button gAll=primaryBtn(teachers?"تصدير كل جداول المعلمين PDF واحد":"تصدير كل جداول الفصول PDF واحد",PURPLE);
         gAll.setLayoutParams(fullW(54));
         gAll.setOnClickListener(v->exportAllPdf());body.addView(gAll);
-        gPng.setOnClickListener(v->{if(gridImage.getTag() instanceof Bitmap)exportPng((Bitmap)gridImage.getTag());
-            else Toast.makeText(this,tr("لا يوجد جدول معروض بعد"),Toast.LENGTH_SHORT).show();});
+        gSave.setOnClickListener(v->saveGridImage(false));
+        gShare.setOnClickListener(v->saveGridImage(true));
         gPdf.setOnClickListener(v->exportPdf(filterEntries(gridSelected),
             gridSelected.equals("الجدول كاملًا")?"جدول المدرسة الأسبوعي":"جدول "+gridSelected));
         gridSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
@@ -1162,7 +1164,7 @@ public class MainActivity extends Activity {
             }
         }
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 3.8.2",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 3.9.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -1704,9 +1706,10 @@ public class MainActivity extends Activity {
         HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.addView(iv);
         box.addView(hsv);
         LinearLayout br=new LinearLayout(this);
-        Button png=btn("تصدير صورة PNG",Color.rgb(20,140,90));
+        Button png=btn("💾 حفظ كصورة",Color.rgb(20,140,90));
+        Button sharePng=btn("📤 مشاركة كصورة",Color.rgb(0,150,160));
         Button pdf=btn("تصدير PDF للطباعة",Color.rgb(200,90,40));
-        br.addView(png);br.addView(pdf);box.addView(br);
+        br.addView(png);br.addView(sharePng);br.addView(pdf);box.addView(br);
         Button all=btn("📚 تصدير جداول كل المعلمين والفصول في ملف PDF واحد",Color.rgb(130,60,180));
         all.setLayoutParams(fullW(52));
         all.setOnClickListener(v->exportAllPdf());
@@ -1725,7 +1728,8 @@ public class MainActivity extends Activity {
             public void onItemSelected(AdapterView<?>p,View v,int pos,long id){chosen[0]=pos;drawRef[0].run();}
             public void onNothingSelected(AdapterView<?>p){}});
         drawRef[0].run();
-        png.setOnClickListener(v->exportPng((Bitmap)iv.getTag()));
+        png.setOnClickListener(v->saveImageToGallery((Bitmap)iv.getTag(),"timetable-"+options[chosen[0]],false,"مشاركة الجدول الملون"));
+        sharePng.setOnClickListener(v->saveImageToGallery((Bitmap)iv.getTag(),"timetable-"+options[chosen[0]],true,"مشاركة الجدول الملون"));
         pdf.setOnClickListener(v->exportPdf(filterEntries(options[chosen[0]]),
             options[chosen[0]].equals("الجدول كاملًا")?"جدول المدرسة الأسبوعي":"جدول "+options[chosen[0]]));
         ScrollView sv=new ScrollView(this);sv.addView(box);
@@ -1741,22 +1745,46 @@ public class MainActivity extends Activity {
         }
         return out;
     }
-    void exportPng(Bitmap bmp){
+    String safeFileName(String x){
+        String y=x==null?"schedule":x.trim().replaceAll("[^\\p{L}\\p{N}._-]+","-");
+        return y.isEmpty()?"schedule":y;
+    }
+    /** حفظ صورة في معرض الهاتف (Pictures/Schedule) عبر MediaStore، ومشاركتها اختياريًا */
+    Uri saveImageToGallery(Bitmap bmp,String baseName,boolean share,String chooser){
         try{
+            if(bmp==null){Toast.makeText(this,tr("لا توجد صورة لحفظها بعد"),Toast.LENGTH_SHORT).show();return null;}
             ContentValues cv=new ContentValues();
-            cv.put(MediaStore.Images.Media.DISPLAY_NAME,"teacher-schedule-"+System.currentTimeMillis()+".png");
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME,safeFileName(baseName)+"-"+System.currentTimeMillis()+".png");
             cv.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
-            if(Build.VERSION.SDK_INT>=29) cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/TeacherSchedule");
-            Uri uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
-            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
-                bmp.compress(Bitmap.CompressFormat.PNG,100,out);
+            if(Build.VERSION.SDK_INT>=29){
+                cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/Schedule");
+                cv.put(MediaStore.Images.Media.IS_PENDING,1);
             }
-            Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/png");
-            i.putExtra(Intent.EXTRA_STREAM,uri);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(i,tr("مشاركة الجدول الملون")));
-            Toast.makeText(this,tr("حُفظت الصورة في المعرض (Pictures/TeacherSchedule)"),Toast.LENGTH_LONG).show();
-        }catch(Exception e){Toast.makeText(this,tr("تعذّر تصدير الصورة"),Toast.LENGTH_LONG).show();}
+            Uri uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
+            if(uri==null)throw new Exception("no uri");
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
+                if(out==null||!bmp.compress(Bitmap.CompressFormat.PNG,100,out))throw new Exception("write");
+            }
+            if(Build.VERSION.SDK_INT>=29){
+                ContentValues done=new ContentValues();
+                done.put(MediaStore.Images.Media.IS_PENDING,0);
+                getContentResolver().update(uri,done,null,null);
+            }
+            Toast.makeText(this,tr("حُفظت الصورة في المعرض (Pictures/Schedule)"),Toast.LENGTH_LONG).show();
+            if(share){
+                Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/png");
+                i.putExtra(Intent.EXTRA_STREAM,uri);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i,tr(chooser)));
+            }
+            return uri;
+        }catch(Exception e){Toast.makeText(this,tr("تعذّر حفظ الصورة"),Toast.LENGTH_LONG).show();return null;}
+    }
+    void exportPng(Bitmap bmp){saveImageToGallery(bmp,"schedule",true,"مشاركة الجدول الملون");}
+    void saveGridImage(boolean share){
+        if(gridImage!=null&&gridImage.getTag() instanceof Bitmap)
+            saveImageToGallery((Bitmap)gridImage.getTag(),"timetable-"+gridSelected,share,"مشاركة الجدول الملون");
+        else Toast.makeText(this,tr("لا يوجد جدول معروض بعد"),Toast.LENGTH_SHORT).show();
     }
     void exportPdf(List<Store.Entry> list,String title){
         try{
@@ -2308,12 +2336,18 @@ public class MainActivity extends Activity {
         LinearLayout r=rowL();
         Button pdf=primaryBtn("مشاركة جدولي PDF",ORANGE);
         Button png=primaryBtn("مشاركة جدولي صورة",GREEN);
+        Button savePng=ghostBtn("💾 حفظ جدولي كصورة",TEAL);
         pdf.setOnClickListener(v->exportPdf(filterEntries("المعلم: "+me),"جدول المعلم: "+me));
         png.setOnClickListener(v->{
             Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
             GridExport.draw(new Canvas(bmp),1754,1240,filterEntries("المعلم: "+me),"جدول المعلم: "+me);
             exportPng(bmp);});
-        r.addView(pdf);r.addView(png);wrap.addView(r);return wrap;
+        savePng.setOnClickListener(v->{
+            Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
+            GridExport.draw(new Canvas(bmp),1754,1240,filterEntries("المعلم: "+me),"جدول المعلم: "+me);
+            saveImageToGallery(bmp,"timetable-teacher-"+me,false,"مشاركة الجدول الملون");});
+        r.addView(pdf);r.addView(png);wrap.addView(r);
+        savePng.setLayoutParams(fullW(50));wrap.addView(savePng);return wrap;
     }
 
     // ===== 1) حضور وغياب الطلاب =====
@@ -3088,6 +3122,7 @@ public class MainActivity extends Activity {
             final TextView gradeTv=tvRaw("",13,C_MUTED,false);
             final TextView behNoteTv=tvRaw("",13,C_MUTED,false);
             row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(studentReportBtn(name));
             Button att=new Button(this);att.setAllCaps(false);att.setTextSize(17);
             att.setTypeface(null,Typeface.BOLD);att.setTextColor(Color.WHITE);
             att.setText(mark==1?"×":"✓");
@@ -3315,7 +3350,7 @@ public class MainActivity extends Activity {
             top.addView(tvRaw(idx+". "+n,17,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
             int[] sc0=weeklyScores(n);
             TextView total=tvRaw((sc0[0]+sc0[1]+sc0[2])+"/15",16,PURPLE,true);
-            top.addView(total);card.addView(top);
+            top.addView(total);top.addView(studentReportBtn(name));card.addView(top);
             for(int f=0;f<3;f++){
                 final String field=fields[f];
                 LinearLayout row=rowL();row.setPadding(dp(4),dp(4),dp(4),0);
@@ -3372,7 +3407,9 @@ public class MainActivity extends Activity {
         for(String n:students){
             idx++;final String name=n;
             LinearLayout card=card();
-            card.addView(tvRaw(idx+". "+n,17,C_TEXT,true));
+            LinearLayout topE=rowL();
+            topE.addView(tvRaw(idx+". "+n,17,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+            topE.addView(studentReportBtn(name));card.addView(topE);
             TextView sum=tvRaw(examCardSummary(name),13,C_MUTED,false);
             card.addView(sum);
             LinearLayout row=rowL();
@@ -3800,6 +3837,147 @@ public class MainActivity extends Activity {
                 }catch(Exception e){Toast.makeText(this,tr("تعذّر حفظ الدرجات"),Toast.LENGTH_LONG).show();}
             })
             .setNegativeButton(tr("إلغاء"),null).show();
+    }
+
+    Button studentReportBtn(String name){
+        Button b=ghostBtn("📋 تقرير الطالب",PURPLE);
+        b.setSingleLine(false);b.setTextSize(12*fontScale);
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(104),dp(50)));
+        b.setOnClickListener(v->{haptic(v);studentFullReportDialog(name);});
+        return b;
+    }
+    /** تقرير شامل لطالب واحد: حضور ٢٨ أسبوعًا + أسبوعي من ٥ + كويز/نهائي ومتوسطات */
+    List<String[]> studentFullReportLines(String name){
+        List<String[]> lines=new ArrayList<>();
+        lines.add(new String[]{tr("تقرير شامل — ")+name,"2"});
+        lines.add(new String[]{tr("الفصل: ")+stuClass+"  •  "+tr("التاريخ: ")+stuDate,"0"});
+        // الحضور والغياب عبر ٢٨ أسبوعًا
+        lines.add(new String[]{tr("✓× الحضور والغياب (٢٨ أسبوعًا)"),"1"});
+        String[] att=new String[29];int present=0,absent=0,recorded=0;
+        org.json.JSONArray recs=Store.jsonArray(this,"studentRecords");
+        for(int i=0;i<recs.length();i++){org.json.JSONObject o=recs.optJSONObject(i);
+            if(o==null||!o.optString("class").equals(stuClass))continue;
+            org.json.JSONObject m=o.optJSONObject("marks");
+            if(m==null||!m.has(name))continue;
+            int wk=o.optInt("week",1);if(wk<1)wk=1;if(wk>28)wk=28;
+            int mark=m.optInt(name,0);
+            if(mark==1)absent++;else present++;
+            recorded++;
+            String sym=mark==1?"×":"✓";
+            att[wk]=att[wk]==null?sym:att[wk]+sym;
+        }
+        lines.add(new String[]{tr("✓ حاضر: ")+present+"  •  "+tr("× غائب: ")+absent
+            +(recorded>0?"  •  "+tr("نسبة الحضور: ")+String.format(Locale.US,"%.1f%%",100.0*present/recorded):""),"0"});
+        for(int base=1;base<=28;base+=7){
+            StringBuilder sb=new StringBuilder();
+            for(int wk=base;wk<base+7&&wk<=28;wk++){
+                if(sb.length()>0)sb.append("   ");
+                sb.append(tr("أسبوع ")).append(wk).append(": ").append(att[wk]==null?"—":att[wk]);
+            }
+            lines.add(new String[]{sb.toString(),"0"});
+        }
+        // السلوك والمشاركة والواجب أسبوعيًا من ٥
+        lines.add(new String[]{tr("⭐ السلوك والمشاركة والواجب (أسبوعيًا من ٥ — ٢٨ أسبوعًا)"),"1"});
+        int[][] wkScores=new int[29][];boolean[] wkHas=new boolean[29];
+        org.json.JSONArray wg=Store.jsonArray(this,"weeklyGrades");
+        for(int i=0;i<wg.length();i++){org.json.JSONObject o=wg.optJSONObject(i);
+            if(o==null||!o.optString("class").equals(stuClass))continue;
+            int wk=o.optInt("week",0);if(wk<1||wk>28)continue;
+            org.json.JSONObject sc=o.optJSONObject("scores");
+            org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
+            if(st==null)continue;
+            wkHas[wk]=true;
+            wkScores[wk]=new int[]{st.optInt("behavior"),st.optInt("participation"),st.optInt("homework")};
+        }
+        double bSum=0,pSum=0,hSum=0;int wkN=0;
+        for(int wk=1;wk<=28;wk++)if(wkHas[wk]){wkN++;bSum+=wkScores[wk][0];pSum+=wkScores[wk][1];hSum+=wkScores[wk][2];}
+        if(wkN==0)lines.add(new String[]{tr("لا درجات أسبوعية مسجلة بعد"),"0"});
+        else{
+            lines.add(new String[]{tr("متوسط السلوك: ")+String.format(Locale.US,"%.2f",bSum/wkN)+"/5"
+                +"  •  "+tr("متوسط المشاركة: ")+String.format(Locale.US,"%.2f",pSum/wkN)+"/5"
+                +"  •  "+tr("متوسط الواجب: ")+String.format(Locale.US,"%.2f",hSum/wkN)+"/5"
+                +"  ("+wkN+" "+tr("أسبوع مسجل")+")","0"});
+            for(int base=1;base<=28;base+=2){
+                StringBuilder sb=new StringBuilder();
+                for(int wk=base;wk<base+2&&wk<=28;wk++){
+                    if(sb.length()>0)sb.append("    |    ");
+                    sb.append(tr("أسبوع ")).append(wk).append(": ");
+                    if(wkHas[wk])sb.append(tr("سلوك ")).append(wkScores[wk][0])
+                        .append(" • ").append(tr("مشاركة ")).append(wkScores[wk][1])
+                        .append(" • ").append(tr("واجب ")).append(wkScores[wk][2]);
+                    else sb.append("—");
+                }
+                lines.add(new String[]{sb.toString(),"0"});
+            }
+        }
+        String note=recStr(studentRecord(false),"behaviorNotes",name);
+        if(!note.isEmpty())lines.add(new String[]{tr("ملاحظة السلوك: ")+note,"0"});
+        // الكويز والاختبار النهائي
+        lines.add(new String[]{tr("📝 درجات الكويز والاختبار النهائي"),"1"});
+        for(int t=1;t<=2;t++){
+            lines.add(new String[]{tr(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني")
+                +" — "+tr("متوسط الفصل ")+examAvgText(name,t),"1"});
+            for(int m=1;m<=2;m++){
+                org.json.JSONObject r=examRecord(t,m,false);
+                double q1=examScore(r,name,"quiz1"),q2=examScore(r,name,"quiz2"),f=examScore(r,name,"final");
+                double mid=midtermAvg(name,t,m);
+                lines.add(new String[]{tr("ميدتيرم ")+m+": "
+                    +tr("كويز ١ ")+(q1<0?"—":trimNum(q1)+"/20")+"  •  "
+                    +tr("كويز ٢ ")+(q2<0?"—":trimNum(q2)+"/20")+"  •  "
+                    +tr("الاختبار النهائي ")+(f<0?"—":trimNum(f)+"/40")+"  •  "
+                    +tr("متوسط الميدتيرم ")+(mid<0?"—":String.format(Locale.US,"%.1f%%",mid)),"0"});
+            }
+        }
+        lines.add(new String[]{tr("متوسط السنة ")+examAvgText(name,0),"1"});
+        return lines;
+    }
+    String studentFullReportText(String name){
+        StringBuilder sb=new StringBuilder();
+        for(String[] l:studentFullReportLines(name))sb.append(l[0]).append("\n");
+        return sb.toString();
+    }
+    Bitmap studentFullReportBitmap(String name){
+        List<String[]> lines=studentFullReportLines(name);
+        int w=1500,lineH=52;
+        int h=110+lines.size()*lineH;
+        Bitmap bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        Canvas cv=new Canvas(bmp);
+        cv.drawColor(Color.WHITE);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        loadFonts();
+        float x=Lang.en?60:w-60;
+        p.setTextAlign(Lang.en?Paint.Align.LEFT:Paint.Align.RIGHT);
+        int y=86;
+        for(String[] l:lines){
+            if(l[1].equals("2")){
+                Paint bg=new Paint();
+                bg.setShader(new LinearGradient(0,0,w,0,NAVY,GREEN,Shader.TileMode.CLAMP));
+                cv.drawRect(0,y-62,w,y+18,bg);
+                p.setColor(Color.WHITE);p.setTextSize(44);p.setTypeface(appFontBold);
+            }else if(l[1].equals("1")){
+                p.setColor(NAVY);p.setTextSize(36);p.setTypeface(appFontBold);
+            }else{
+                p.setColor(Color.rgb(25,35,55));p.setTextSize(31);p.setTypeface(appFont);
+            }
+            cv.drawText(l[0],x,y,p);
+            y+=lineH;
+        }
+        return bmp;
+    }
+    void studentFullReportDialog(String name){
+        Bitmap bmp=studentFullReportBitmap(name);
+        LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(14),dp(10),dp(14),dp(10));
+        ImageView iv=new ImageView(this);iv.setAdjustViewBounds(true);iv.setImageBitmap(bmp);
+        box.addView(iv);
+        TextView tx=tvRaw(studentFullReportText(name),14,C_TEXT,false);
+        tx.setTextIsSelectable(true);box.addView(tx);
+        ScrollView sv=new ScrollView(this);sv.addView(box);
+        new AlertDialog.Builder(this).setTitle(tr("📋 تقرير شامل — ")+name).setView(sv)
+            .setPositiveButton(tr("💾 حفظ كصورة"),(d,w)->
+                saveImageToGallery(bmp,"student-report-"+stuClass+"-"+name,false,"مشاركة تقرير الطالب"))
+            .setNeutralButton(tr("📤 مشاركة كصورة"),(d,w)->
+                saveImageToGallery(bmp,"student-report-"+stuClass+"-"+name,true,"مشاركة تقرير الطالب"))
+            .setNegativeButton(tr("إغلاق"),null).show();
     }
     List<String[]> studentReportRows(){
         List<String[]> rows=new ArrayList<>();
