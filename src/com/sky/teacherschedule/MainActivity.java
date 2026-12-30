@@ -1223,26 +1223,42 @@ public class MainActivity extends Activity {
         Switch sw=new Switch(this);sw.setChecked(dark);
         sw.setOnCheckedChangeListener((b,chk)->{Store.setDark(this,chk);rebuildInPlace();});
         themeRow.addView(sw);setCard.addView(themeRow);
-        LinearLayout syRow=rowL();
-        LinearLayout syTexts=col();
-        syTexts.addView(tv("📅 بداية العام الدراسي (التقويم الميلادي)",15,C_TEXT,true));
-        syTexts.addView(tv("منها تُحسب أسابيع الحضور وتقرير انضباط الصف: ٢٨ أسبوعًا، كل أسبوع الأحد–الخميس بتواريخه.",12,C_MUTED,false));
-        syRow.addView(syTexts,new LinearLayout.LayoutParams(0,-2,1));
-        Button syBtn=ghostBtn("",TEAL);
-        syBtn.setText(shortDate(Store.schoolYearStart(this)));
-        syBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(130),dp(46)));
-        syBtn.setOnClickListener(v->{Calendar sc=Store.parseDate(Store.schoolYearStart(this));
-            if(sc==null)sc=Calendar.getInstance();
-            new DatePickerDialog(this,(dp2,y,m,d)->{
-                Calendar pick=Calendar.getInstance();pick.clear();pick.set(y,m,d);
-                while(pick.get(Calendar.DAY_OF_WEEK)!=Calendar.SUNDAY)pick.add(Calendar.DAY_OF_YEAR,-1);
-                Store.setSchoolYearStart(this,Store.fmtDate(pick));
-                stuAttWeek=Store.weekOfDate(this,stuDate.isEmpty()?todayStr():stuDate);
-                stuWeek=Store.weekOfDate(this,todayStr());
-                Toast.makeText(this,tr("بداية العام الدراسي: ")+shortDate(Store.schoolYearStart(this)),Toast.LENGTH_LONG).show();
-                showTabInPlace();
-            },sc.get(Calendar.YEAR),sc.get(Calendar.MONTH),sc.get(Calendar.DAY_OF_MONTH)).show();});
-        syRow.addView(syBtn);setCard.addView(syRow);
+        // ===== التقويم الأكاديمي: حدود الفصلين + الإجازات =====
+        setCard.addView(tv("📅 التقويم الأكاديمي (الفصلان والإجازات)",16,C_TEXT,true));
+        setCard.addView(tv("حدّد الأسبوع الأول والأخير في كل فصل دراسي وأيام العطل والإجازات؛ تُحسب منها أسابيع الحضور والغياب ودرجات انضباط الصف، وأسابيع الإجازة الكاملة لا تُرقَّم.",12,C_MUTED,false));
+        setCard.addView(termDateRow(1,true));
+        setCard.addView(termDateRow(1,false));
+        setCard.addView(termDateRow(2,true));
+        setCard.addView(termDateRow(2,false));
+        setCard.addView(tvRaw(tr("أسابيع الدراسة المحسوبة: ")+Store.totalWeeks(this)
+            +"  •  "+tr("الفصل الأول: ")+shortDate(Store.termStart(this,1))+" – "+shortDate(Store.termEnd(this,1))
+            +"  •  "+tr("الفصل الثاني: ")+shortDate(Store.termStart(this,2))+" – "+shortDate(Store.termEnd(this,2)),13,TEAL,true));
+        setCard.addView(tv("🏖 العطل والإجازات",15,C_TEXT,true));
+        java.util.List<Store.Holiday> hols=Store.holidays(this);
+        if(hols.isEmpty())setCard.addView(tv("لا إجازات محددة بعد",12,C_MUTED,false));
+        for(Store.Holiday h:hols){
+            LinearLayout hr=rowL();
+            hr.addView(tvRaw("🏖 "+h.name+"  •  "+shortDate(h.start)+(h.end.equals(h.start)?"":" – "+shortDate(h.end)),14,C_TEXT,false),
+                new LinearLayout.LayoutParams(0,-2,1));
+            Button delH=ghostBtn("حذف",RED);
+            delH.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(44)));
+            final Store.Holiday fh=h;
+            delH.setOnClickListener(v->confirmDelete("حذف إجازة",
+                "هل تريد حذف إجازة «"+fh.name+"» ("+shortDate(fh.start)+" – "+shortDate(fh.end)+")؟",
+                ()->{java.util.List<Store.Holiday> l=Store.holidays(this);
+                    l.removeIf(x->x.id==fh.id);Store.saveHolidays(this,l);
+                    Toast.makeText(this,tr("حُذفت الإجازة"),Toast.LENGTH_SHORT).show();showTabInPlace();}));
+            hr.addView(delH);setCard.addView(hr);
+        }
+        LinearLayout calBtns=rowL();
+        Button addHol=primaryBtn("＋ إضافة إجازة يدويًا",ORANGE);
+        addHol.setSingleLine(false);addHol.setTextSize(13*fontScale);
+        addHol.setOnClickListener(v->holidayDialog());
+        Button imgCal=primaryBtn("📷 تحديد الأسابيع من صورة",PURPLE);
+        imgCal.setSingleLine(false);imgCal.setTextSize(13*fontScale);
+        imgCal.setOnClickListener(v->calendarImageChooser());
+        calBtns.addView(addHol);calBtns.addView(imgCal);setCard.addView(calBtns);
+        setCard.addView(tv("من صورة التقويم المدرسي (كاميرا أو معرض) سيقرأ التطبيق تواريخ الفصلين والإجازات، وستظهر معاينة قابلة للتعديل قبل الحفظ.",12,C_MUTED,false));
         setCard.addView(tv("مسح مدخلات التطبيق",15,RED,true));
         setCard.addView(tv("اختر ما تريد مسحه فقط، وسيُطلب تأكيد قبل المسح.",12,C_MUTED,false));
         Button clearB=primaryBtn("🗑 مسح مدخلات محددة…",RED);
@@ -1279,7 +1295,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.7.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.8.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -1386,6 +1402,199 @@ public class MainActivity extends Activity {
         i.putExtra(Intent.EXTRA_SUBJECT,tr("جدول المدرسة"));i.putExtra(Intent.EXTRA_TEXT,tr(sb.toString()));
         startActivity(Intent.createChooser(i,tr("مشاركة الجدول")));
     }
+
+    // ===== التقويم الأكاديمي: إدخال يدوي أو من صورة =====
+    LinearLayout termDateRow(int term,boolean isStart){
+        LinearLayout r=rowL();
+        String label=(term==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني")
+            +(isStart?" — بداية الأسبوع الأول":" — نهاية الأسبوع الأخير");
+        r.addView(tv(label,14,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+        Button b=ghostBtn("",TEAL);
+        b.setText(shortDate(isStart?Store.termStart(this,term):Store.termEnd(this,term)));
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(130),dp(46)));
+        b.setOnClickListener(v->{
+            Calendar sc=Store.parseDate(isStart?Store.termStart(this,term):Store.termEnd(this,term));
+            if(sc==null)sc=Calendar.getInstance();
+            new DatePickerDialog(this,(dp2,y,m,d)->{
+                String iso=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);
+                if(isStart)Store.setTermStart(this,term,iso);else Store.setTermEnd(this,term,iso);
+                if(Store.termEnd(this,term).compareTo(Store.termStart(this,term))<0)
+                    Toast.makeText(this,tr("تنبيه: نهاية الفصل قبل بدايته — راجع التواريخ"),Toast.LENGTH_LONG).show();
+                stuAttWeek=Store.weekOfDate(this,stuDate.isEmpty()?todayStr():stuDate);
+                stuWeek=Store.weekOfDate(this,todayStr());
+                Toast.makeText(this,tr("حُفظ التقويم الأكاديمي — أسابيع الدراسة: ")+Store.totalWeeks(this),Toast.LENGTH_LONG).show();
+                showTabInPlace();
+            },sc.get(Calendar.YEAR),sc.get(Calendar.MONTH),sc.get(Calendar.DAY_OF_MONTH)).show();});
+        r.addView(b);return r;
+    }
+    void holidayDialog(){
+        LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
+        EditText name=field(form,"اسم الإجازة (مثال: إجازة منتصف الفصل)","");
+        String[] dates={todayStr(),todayStr()};
+        Button sB=ghostBtn("",TEAL),eB=ghostBtn("",ORANGE);
+        Runnable upd=()->{sB.setText(tr("من: ")+shortDate(dates[0]));eB.setText(tr("إلى: ")+shortDate(dates[1]));};
+        upd.run();
+        sB.setOnClickListener(v->pickDate(dates[0],iso->{dates[0]=iso;if(dates[1].compareTo(iso)<0)dates[1]=iso;upd.run();}));
+        eB.setOnClickListener(v->pickDate(dates[1],iso->{dates[1]=iso;upd.run();}));
+        LinearLayout r=rowL();r.addView(sB);r.addView(eB);form.addView(r);
+        new AlertDialog.Builder(this).setTitle(tr("🏖 إضافة إجازة")).setView(form)
+            .setPositiveButton(tr("حفظ الإجازة"),(d,w)->{
+                if(dates[1].compareTo(dates[0])<0){Toast.makeText(this,tr("نهاية الإجازة قبل بدايتها"),Toast.LENGTH_LONG).show();return;}
+                Store.Holiday h=new Store.Holiday();h.id=System.currentTimeMillis();
+                h.name=name.getText().toString().trim();if(h.name.isEmpty())h.name="إجازة";
+                h.start=dates[0];h.end=dates[1];
+                java.util.List<Store.Holiday> l=Store.holidays(this);l.add(h);Store.saveHolidays(this,l);
+                Toast.makeText(this,tr("حُفظت الإجازة ✅"),Toast.LENGTH_SHORT).show();showTabInPlace();})
+            .setNegativeButton(tr("إلغاء"),null).show();
+    }
+    interface DatePick{void onPick(String iso);}
+    void pickDate(String cur,DatePick cb){
+        Calendar sc=Store.parseDate(cur);if(sc==null)sc=Calendar.getInstance();
+        new DatePickerDialog(this,(dp2,y,m,d)->cb.onPick(
+            String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d)),
+            sc.get(Calendar.YEAR),sc.get(Calendar.MONTH),sc.get(Calendar.DAY_OF_MONTH)).show();
+    }
+    void calendarImageChooser(){
+        String[] opts={tr("📷 الكاميرا — صوّر التقويم المدرسي"),tr("🖼 صورة من المعرض")};
+        new AlertDialog.Builder(this).setTitle(tr("تحديد الأسابيع من صورة"))
+            .setItems(opts,(d,w)->{
+                try{
+                    if(w==0){
+                        ContentValues cv=new ContentValues();
+                        cv.put(MediaStore.Images.Media.DISPLAY_NAME,"academic-calendar-"+System.currentTimeMillis()+".jpg");
+                        cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
+                        if(Build.VERSION.SDK_INT>=29)cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/TeacherSchedule");
+                        cameraUri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
+                        Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        if(cameraUri!=null)i.putExtra(MediaStore.EXTRA_OUTPUT,cameraUri);
+                        startActivityForResult(i,501);
+                    }else{
+                        Intent i=new Intent(Intent.ACTION_GET_CONTENT);
+                        i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+                        startActivityForResult(Intent.createChooser(i,tr("اختر صورة التقويم المدرسي")),502);
+                    }
+                }catch(Exception e){Toast.makeText(this,tr("تعذّر فتح الاختيار"),Toast.LENGTH_LONG).show();}
+            }).setNegativeButton(tr("إلغاء"),null).show();
+    }
+    void importCalendarImage(Uri uri){
+        ProgressDialog pd=ProgressDialog.show(this,tr("قراءة التقويم المدرسي"),tr("جارٍ قراءة الصورة واستخراج تواريخ الفصلين والإجازات…"),true,false);
+        new Thread(()->{
+            try{
+                Bitmap bmp=decodeUri(uri);
+                String text=OcrEngine.recognize(this,bmp);
+                runOnUiThread(()->{pd.dismiss();previewCalendarImport(text);});
+            }catch(Exception e){
+                runOnUiThread(()->{pd.dismiss();
+                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت القراءة"))
+                        .setMessage(tr("حدث خطأ أثناء قراءة الصورة. جرّب صورة أوضح بإضاءة جيدة ودون ميل."))
+                        .setPositiveButton(tr("حسنًا"),null).show();});
+            }
+        }).start();
+    }
+    static String normDigits(String t){
+        StringBuilder sb=new StringBuilder();
+        for(char ch:t.toCharArray()){
+            if(ch>='٠'&&ch<='٩')sb.append((char)('0'+ch-'٠'));
+            else if(ch>='۰'&&ch<='۹')sb.append((char)('0'+ch-'۰'));
+            else sb.append(ch);}
+        return sb.toString();
+    }
+    /** استخراج التواريخ من نص: yyyy-MM-dd أو dd/MM/yyyy أو «d شهر yyyy» عربي/إنجليزي */
+    static java.util.List<String> extractDates(String line){
+        java.util.List<String> out=new ArrayList<>();
+        String t=normDigits(line);
+        java.util.regex.Matcher m=java.util.regex.Pattern
+            .compile("(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})").matcher(t);
+        while(m.find())out.add(String.format(Locale.US,"%04d-%02d-%02d",
+            Integer.parseInt(m.group(1)),Integer.parseInt(m.group(2)),Integer.parseInt(m.group(3))));
+        if(!out.isEmpty())return out;
+        m=java.util.regex.Pattern.compile("(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})").matcher(t);
+        while(m.find())out.add(String.format(Locale.US,"%04d-%02d-%02d",
+            Integer.parseInt(m.group(3)),Integer.parseInt(m.group(2)),Integer.parseInt(m.group(1))));
+        if(!out.isEmpty())return out;
+        String[][] months={{"يناير","january","jan"},{"فبراير","february","feb"},{"مارس","march","mar"},
+            {"أبريل","ابريل","april","apr"},{"مايو","may"},{"يونيو","june","jun"},
+            {"يوليو","july","jul"},{"أغسطس","اغسطس","august","aug"},{"سبتمبر","september","sep"},
+            {"أكتوبر","اكتوبر","october","oct"},{"نوفمبر","november","nov"},{"ديسمبر","december","dec"}};
+        String low=t.toLowerCase(Locale.US);
+        for(int i=0;i<12;i++)for(String mn:months[i]){
+            int idx=low.indexOf(mn);if(idx<0)continue;
+            java.util.regex.Matcher dm=java.util.regex.Pattern.compile("(\\d{1,2})").matcher(t.substring(0,idx));
+            String day=null;while(dm.find())day=dm.group(1);
+            java.util.regex.Matcher ym=java.util.regex.Pattern.compile("(\\d{4})").matcher(t.substring(idx));
+            if(day!=null&&ym.find())out.add(String.format(Locale.US,"%04d-%02d-%02d",
+                Integer.parseInt(ym.group(1)),i+1,Integer.parseInt(day)));
+            break;}
+        return out;
+    }
+    /** معاينة قابلة للتعديل لتواريخ الفصلين والإجازات المستخرجة من صورة */
+    void previewCalendarImport(String raw){
+        String t1s=Store.termStart(this,1),t1e=Store.termEnd(this,1),
+               t2s=Store.termStart(this,2),t2e=Store.termEnd(this,2);
+        java.util.List<String> holLines=new ArrayList<>();
+        boolean foundAny=false;
+        for(String line0:raw.split("\\n")){
+            String line=line0.trim();if(line.isEmpty())continue;
+            java.util.List<String> ds=extractDates(line);if(ds.isEmpty())continue;
+            foundAny=true;
+            boolean term1=line.contains("الأول")||line.contains("الاول")||line.toLowerCase(Locale.US).contains("first term")||line.contains("فصل 1")||line.contains("فصل١");
+            boolean term2=line.contains("الثاني")||line.toLowerCase(Locale.US).contains("second term")||line.contains("فصل 2")||line.contains("فصل٢");
+            boolean hol=line.contains("إجازة")||line.contains("اجازة")||line.contains("عطلة")
+                ||line.toLowerCase(Locale.US).contains("holiday")||line.toLowerCase(Locale.US).contains("vacation");
+            boolean start=line.contains("بداية")||line.contains("يبدأ")||line.contains("الأسبوع الأول")
+                ||line.toLowerCase(Locale.US).contains("start")||line.toLowerCase(Locale.US).contains("begin");
+            boolean end=line.contains("نهاية")||line.contains("ينتهي")||line.contains("الأسبوع الأخير")
+                ||line.toLowerCase(Locale.US).contains("end");
+            if(hol&&!term1&&!term2){
+                String nm=line.replaceAll("[0-9٠-٩/\\-–—:]+"," ").replaceAll("\\s+"," ").trim();
+                if(nm.isEmpty())nm="إجازة";
+                holLines.add(nm+" | "+ds.get(0)+" | "+(ds.size()>1?ds.get(1):ds.get(0)));
+            }else if(term1||term2){
+                if(ds.size()>=2){if(term1){t1s=ds.get(0);t1e=ds.get(1);}else{t2s=ds.get(0);t2e=ds.get(1);}}
+                else if(end){if(term1)t1e=ds.get(0);else t2e=ds.get(0);}
+                else{if(term1)t1s=ds.get(0);else t2s=ds.get(0);}
+            }
+        }
+        LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
+        form.addView(tv(foundAny?"راجع التواريخ المستخرجة وعدّلها قبل الحفظ (الصيغة: سنة-شهر-يوم):"
+            :"لم نستخرج تواريخ واضحة من الصورة؛ عدّل التواريخ يدويًا هنا أو ألغِ وجرّب صورة أوضح:",13,C_MUTED,false));
+        form.addView(tv("الفصل الدراسي الأول — بداية الأسبوع الأول",14,C_TEXT,true));
+        EditText f1s=field(form,"yyyy-MM-dd",t1s);
+        form.addView(tv("الفصل الدراسي الأول — نهاية الأسبوع الأخير",14,C_TEXT,true));
+        EditText f1e=field(form,"yyyy-MM-dd",t1e);
+        form.addView(tv("الفصل الدراسي الثاني — بداية الأسبوع الأول",14,C_TEXT,true));
+        EditText f2s=field(form,"yyyy-MM-dd",t2s);
+        form.addView(tv("الفصل الدراسي الثاني — نهاية الأسبوع الأخير",14,C_TEXT,true));
+        EditText f2e=field(form,"yyyy-MM-dd",t2e);
+        form.addView(tv("🏖 الإجازات (سطر لكل إجازة: الاسم | من | إلى) — تُضاف إلى إجازاتك الحالية",14,C_TEXT,true));
+        EditText fHol=field(form,"إجازة منتصف الفصل | 2026-11-01 | 2026-11-05",String.join("\n",holLines));
+        fHol.setSingleLine(false);fHol.setMinLines(3);fHol.setGravity(Gravity.TOP|Gravity.START);
+        ScrollView sv=new ScrollView(this);sv.addView(form);
+        new AlertDialog.Builder(this).setTitle(tr("معاينة التقويم الأكاديمي من الصورة")).setView(sv)
+            .setPositiveButton(tr("حفظ التقويم"),(d,w)->{
+                String[] vals={f1s.getText().toString().trim(),f1e.getText().toString().trim(),
+                    f2s.getText().toString().trim(),f2e.getText().toString().trim()};
+                for(String v:vals)if(Store.parseDate(normDigits(v))==null){
+                    Toast.makeText(this,tr("تاريخ غير صحيح: ")+v,Toast.LENGTH_LONG).show();return;}
+                Store.setTermStart(this,1,normDigits(vals[0]));Store.setTermEnd(this,1,normDigits(vals[1]));
+                Store.setTermStart(this,2,normDigits(vals[2]));Store.setTermEnd(this,2,normDigits(vals[3]));
+                java.util.List<Store.Holiday> l=Store.holidays(this);
+                for(String hl:fHol.getText().toString().split("\\n")){
+                    String[] parts=hl.split("\\|");if(parts.length<2)continue;
+                    String hs=normDigits(parts[1].trim());
+                    String he=parts.length>2?normDigits(parts[2].trim()):hs;
+                    if(Store.parseDate(hs)==null||Store.parseDate(he)==null)continue;
+                    Store.Holiday h=new Store.Holiday();h.id=System.currentTimeMillis()+l.size();
+                    h.name=parts[0].trim();if(h.name.isEmpty())h.name="إجازة";
+                    h.start=hs;h.end=he;l.add(h);}
+                Store.saveHolidays(this,l);
+                stuAttWeek=Store.weekOfDate(this,stuDate.isEmpty()?todayStr():stuDate);
+                stuWeek=Store.weekOfDate(this,todayStr());
+                Toast.makeText(this,tr("حُفظ التقويم الأكاديمي — أسابيع الدراسة: ")+Store.totalWeeks(this),Toast.LENGTH_LONG).show();
+                showTabInPlace();})
+            .setNegativeButton(tr("إلغاء"),null).show();
+    }
+
     void scanChooser(String kind){ importSheet(kind); }
     void dutyChooser(){ importSheet("duty"); }
     /** قائمة إدخال احترافية: كاميرا / PDF / صورة مخزنة — مناسبة لنوع الجدول */
@@ -1483,6 +1692,10 @@ public class MainActivity extends Activity {
         if(req==302&&data!=null&&data.getData()!=null){readBackup(data.getData());return;}
         if(req==401&&data!=null&&data.getData()!=null){importStudentNames(data.getData());return;}
         if(req==405&&data!=null&&data.getData()!=null){importStudentNamesExcel(data.getData());return;}
+        if(req==501||req==502){
+            Uri cu=req==501?cameraUri:(data!=null?data.getData():null);
+            if(cu==null){Toast.makeText(this,tr("لم يتم اختيار صورة"),Toast.LENGTH_SHORT).show();return;}
+            importCalendarImage(cu);return;}
         if(req>=402&&req<=404){
             Uri su=req==402?cameraUri:(data!=null?data.getData():null);
             if(su==null&&data!=null&&data.getExtras()!=null){
@@ -2905,17 +3118,23 @@ public class MainActivity extends Activity {
     String shortDate(String iso){ // yyyy-MM-dd -> d/M/yyyy
         Calendar c=Store.parseDate(iso);if(c==null)return iso;
         return c.get(Calendar.DAY_OF_MONTH)+"/"+(c.get(Calendar.MONTH)+1)+"/"+c.get(Calendar.YEAR);}
+    String termLabel(int term){return tr(term==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني");}
     String weekRangeText(int week){
-        return tr("الأسبوع ")+week+": "+Lang.day(0)+" "+shortDate(Store.weekDayDate(this,week,0))
-            +" – "+Lang.day(4)+" "+shortDate(Store.weekDayDate(this,week,4));}
+        Store.WeekInfo wi=Store.weekInfo(this,week);
+        return termLabel(wi.term)+" • "+tr("الأسبوع ")+wi.termWeek+" ("+tr("أسبوع الدراسة ")+week+"): "
+            +Lang.day(0)+" "+shortDate(Store.weekDayDate(this,week,0))
+            +" – "+Lang.day(4)+" "+shortDate(Store.weekDayDate(this,week,4))
+            +(wi.partialHoliday()?"  •  🏖 "+tr("فيه أيام إجازة"):"");}
     String weekSpinnerLabel(int week){
-        return tr("الأسبوع ")+week+" ("+shortDate(Store.weekDayDate(this,week,0))
-            +" – "+shortDate(Store.weekDayDate(this,week,4))+")";}
+        Store.WeekInfo wi=Store.weekInfo(this,week);
+        return termLabel(wi.term)+" — "+tr("الأسبوع ")+wi.termWeek+" ("+shortDate(Store.weekDayDate(this,week,0))
+            +" – "+shortDate(Store.weekDayDate(this,week,4))+")"
+            +(wi.partialHoliday()?" 🏖":"");}
     /** أسبوع سجل حضور من تاريخه الميلادي، أو من رقمه القديم إن لا تاريخ */
     int recordWeek(org.json.JSONObject o){
         String d=o.optString("date","");
         if(Store.parseDate(d)!=null)return Store.weekOfDate(this,d);
-        int w=o.optInt("week",1);return Math.max(1,Math.min(28,w));}
+        int w=o.optInt("week",1);return Math.max(1,Math.min(Store.totalWeeks(this),w));}
     /** علامات طالب حسب اليوم: مفتاح yyyy-MM-dd -> ٠ حاضر / ١ غائب (الغياب يغلب عند تعدد المواد) */
     java.util.TreeMap<String,Integer> attendanceByDay(String name){
         java.util.TreeMap<String,Integer> out=new java.util.TreeMap<>();
@@ -2933,7 +3152,7 @@ public class MainActivity extends Activity {
     String absentDatesText(String name){
         StringBuilder sb=new StringBuilder();
         for(java.util.Map.Entry<String,Integer> e:attendanceByDay(name).entrySet()){
-            if(e.getValue()!=1)continue;
+            if(e.getValue()!=1||Store.isHoliday(this,e.getKey()))continue;
             Calendar c=Store.parseDate(e.getKey());
             int dow=c==null?0:Math.max(0,Math.min(4,c.get(Calendar.DAY_OF_WEEK)-1));
             if(sb.length()>0)sb.append("، ");
@@ -3159,6 +3378,8 @@ public class MainActivity extends Activity {
         if(stuDate.isEmpty())stuDate=todayStr();
         if(stuAttWeek<1)stuAttWeek=Store.weekOfDate(this,stuDate);
         if(stuWeek<1)stuWeek=Store.weekOfDate(this,todayStr());
+        stuAttWeek=Math.max(1,Math.min(Store.totalWeeks(this),stuAttWeek));
+        stuWeek=Math.max(1,Math.min(Store.totalWeeks(this),stuWeek));
         if(stuAttDay<0){Calendar tc=Store.parseDate(stuDate);
             stuAttDay=tc==null?0:Math.max(0,Math.min(4,tc.get(Calendar.DAY_OF_WEEK)-1));}
         migrateExamMax();migrateOldAttendance();
@@ -3247,7 +3468,7 @@ public class MainActivity extends Activity {
         awr.addView(tv("أسبوع الحضور والغياب",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         Spinner awSp=newSpinner();
         List<String> attWeeks=new ArrayList<>();
-        for(int i=1;i<=28;i++)attWeeks.add(weekSpinnerLabel(i));
+        for(int i=1;i<=Store.totalWeeks(this);i++)attWeeks.add(weekSpinnerLabel(i));
         awSp.setAdapter(spinnerAdapter(attWeeks));awSp.setSelection(stuAttWeek-1);
         awSp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         awSp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -3261,14 +3482,18 @@ public class MainActivity extends Activity {
             +shortDate(Store.schoolYearStart(this)),13,C_MUTED,false));
         LinearLayout dayRow=rowL();
         for(int d=0;d<5;d++){final int dd=d;
-            String dl=Lang.day(d)+"\n"+shortDate(Store.weekDayDate(this,stuAttWeek,d));
-            Button db=stuAttDay==d?primaryBtn(dl,GREEN):ghostBtn(dl,GREEN);
+            String ddate=Store.weekDayDate(this,stuAttWeek,d);
+            String hol=Store.holidayNameOn(this,ddate);
+            String dl=Lang.day(d)+"\n"+shortDate(ddate)+(hol.isEmpty()?"":"\n🏖 "+tr(hol.equals("إجازة")?"إجازة":hol));
+            Button db=stuAttDay==d?primaryBtn(dl,hol.isEmpty()?GREEN:ORANGE):ghostBtn(dl,hol.isEmpty()?GREEN:ORANGE);
             db.setSingleLine(false);db.setTextSize(12*fontScale);
             db.setOnClickListener(v->{haptic(v);stuAttDay=dd;
                 stuDate=Store.weekDayDate(MainActivity.this,stuAttWeek,dd);
                 stuUndoStack.clear();showTabInPlace();});
             dayRow.addView(db);}
         sum.addView(dayRow);
+        {String holToday=Store.holidayNameOn(this,stuDate);
+         if(!holToday.isEmpty())sum.addView(tvRaw("🏖 "+tr("هذا اليوم إجازة: ")+holToday+" — "+tr("لا يُحتسب حضورًا أو غيابًا"),13,ORANGE,true));}
         // إجراءات سريعة
         LinearLayout qa1=rowL();
         Button allPresent=primaryBtn("✓ الكل حاضر",GREEN);
@@ -3416,7 +3641,7 @@ public class MainActivity extends Activity {
         org.json.JSONArray a=Store.jsonArray(this,"weeklyGrades");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
             if(o==null||!o.optString("class").equals(stuClass))continue;
-            int wk=o.optInt("week",0);if(wk<1||wk>28)continue;
+            int wk=o.optInt("week",0);if(wk<1||wk>Store.totalWeeks(this))continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             String note=st==null?"":st.optString("note","");
@@ -3622,7 +3847,7 @@ public class MainActivity extends Activity {
         r.addView(tv("الأسبوع",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         Spinner wk=newSpinner();
         List<String> weeks=new ArrayList<>();
-        for(int i=1;i<=28;i++)weeks.add(weekSpinnerLabel(i));
+        for(int i=1;i<=Store.totalWeeks(this);i++)weeks.add(weekSpinnerLabel(i));
         wk.setAdapter(spinnerAdapter(weeks));wk.setSelection(stuWeek-1);
         wk.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         wk.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -4331,13 +4556,15 @@ void importStudentNamesExcel(Uri uri){
         lines.add(new String[]{tr("✓× الحضور والغياب حسب التقويم السنوي (٢٨ أسبوعًا، الأحد–الخميس)"),"1"});
         java.util.TreeMap<String,Integer> byDay=attendanceByDay(name);
         int present=0,absent=0;
-        for(int v:byDay.values()){if(v==1)absent++;else present++;}
+        for(java.util.Map.Entry<String,Integer> e:byDay.entrySet()){
+            if(Store.isHoliday(this,e.getKey()))continue;
+            if(e.getValue()==1)absent++;else present++;}
         int recorded=present+absent;
         lines.add(new String[]{tr("✓ حاضر: ")+present+"  •  "+tr("× غائب: ")+absent
             +(recorded>0?"  •  "+tr("نسبة الحضور: ")+String.format(Locale.US,"%.1f%%",100.0*present/recorded):""),"0"});
         String absDates=absentDatesText(name);
         if(!absDates.isEmpty())addReportNote(lines,tr("أيام الغياب في السنة: "),absDates);
-        for(int wk=1;wk<=28;wk++){
+        for(int wk=1;wk<=Store.totalWeeks(this);wk++){
             StringBuilder sb=new StringBuilder();boolean any=false;
             for(int d=0;d<5;d++){
                 String date=Store.weekDayDate(this,wk,d);
@@ -4345,17 +4572,17 @@ void importStudentNamesExcel(Uri uri){
                 if(mk!=null)any=true;
                 if(d>0)sb.append("  |  ");
                 sb.append(Lang.day(d)).append(" ").append(shortDate(date)).append(": ")
-                  .append(mk==null?"—":mk==1?"×":"✓");}
+                  .append(!Store.holidayNameOn(this,date).isEmpty()?"🏖":mk==null?"—":mk==1?"×":"✓");}
             if(any)lines.add(new String[]{weekRangeText(wk)+"  —  "+sb,"0"});
         }
         if(recorded==0)lines.add(new String[]{tr("لا حضور مسجل بعد"),"0"});
         // السلوك والمشاركة والواجب أسبوعيًا من ٥
         lines.add(new String[]{tr("⭐ تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥ — ٢٨ أسبوعًا بالتقويم الميلادي)"),"1"});
-        int[][] wkScores=new int[29][];boolean[] wkHas=new boolean[29];
+        int tw=Store.totalWeeks(this);int[][] wkScores=new int[tw+1][];boolean[] wkHas=new boolean[tw+1];
         org.json.JSONArray wg=Store.jsonArray(this,"weeklyGrades");
         for(int i=0;i<wg.length();i++){org.json.JSONObject o=wg.optJSONObject(i);
             if(o==null||!o.optString("class").equals(stuClass))continue;
-            int wk=o.optInt("week",0);if(wk<1||wk>28)continue;
+            int wk=o.optInt("week",0);if(wk<1||wk>Store.totalWeeks(this))continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             if(st==null)continue;
@@ -4363,14 +4590,14 @@ void importStudentNamesExcel(Uri uri){
             wkScores[wk]=new int[]{st.optInt("behavior"),st.optInt("participation"),st.optInt("homework")};
         }
         double bSum=0,pSum=0,hSum=0;int wkN=0;
-        for(int wk=1;wk<=28;wk++)if(wkHas[wk]){wkN++;bSum+=wkScores[wk][0];pSum+=wkScores[wk][1];hSum+=wkScores[wk][2];}
+        for(int wk=1;wk<=tw;wk++)if(wkHas[wk]){wkN++;bSum+=wkScores[wk][0];pSum+=wkScores[wk][1];hSum+=wkScores[wk][2];}
         if(wkN==0)lines.add(new String[]{tr("لا درجات أسبوعية مسجلة بعد"),"0"});
         else{
             lines.add(new String[]{tr("متوسط السلوك: ")+String.format(Locale.US,"%.2f",bSum/wkN)+"/5"
                 +"  •  "+tr("متوسط المشاركة: ")+String.format(Locale.US,"%.2f",pSum/wkN)+"/5"
                 +"  •  "+tr("متوسط الواجب: ")+String.format(Locale.US,"%.2f",hSum/wkN)+"/5"
                 +"  ("+wkN+" "+tr("أسبوع مسجل")+")","0"});
-            for(int wk=1;wk<=28;wk++)if(wkHas[wk]){
+            for(int wk=1;wk<=tw;wk++)if(wkHas[wk]){
                 lines.add(new String[]{weekRangeText(wk)+": "
                     +tr("سلوك ")+wkScores[wk][0]
                     +" • "+tr("مشاركة ")+wkScores[wk][1]
@@ -4558,7 +4785,7 @@ void importStudentNamesExcel(Uri uri){
                     Integer mk=byDay.get(date);
                     if(d>0)days.append("  |  ");
                     days.append(Lang.day(d)).append(" ").append(shortDate(date)).append(": ")
-                        .append(mk==null?"—":mk==1?tr("× غائب"):tr("✓ حاضر"));}
+                        .append(!Store.holidayNameOn(this,date).isEmpty()?"🏖 "+tr("إجازة"):mk==null?"—":mk==1?tr("× غائب"):tr("✓ حاضر"));}
                 int[] tot=attendanceTotals(n);int all=tot[0]+tot[1];
                 lines.add(new String[]{i+". "+n+"  |  "+days,"0"});
                 lines.add(new String[]{"      "+tr("إجمالي السنة: ✓ حاضر: ")+tot[0]
@@ -4654,7 +4881,7 @@ void importStudentNamesExcel(Uri uri){
             sb.append("Class,").append(stuClass).append(",School year start,")
               .append(Store.schoolYearStart(this)).append("\n");
             sb.append("No,Name,Present total,Absent total,Attendance rate,Absent dates");
-            for(int w=1;w<=28;w++)for(int d=0;d<5;d++)
+            for(int w=1;w<=Store.totalWeeks(this);w++)for(int d=0;d<5;d++)
                 sb.append(",W").append(w).append(" ").append(Store.weekDayDate(this,w,d));
             sb.append("\n");
             int i=0;
@@ -4664,9 +4891,9 @@ void importStudentNamesExcel(Uri uri){
                   .append(tot[0]).append(",").append(tot[1]).append(",")
                   .append(all>0?String.format(Locale.US,"%.1f%%",100.0*tot[0]/all):"")
                   .append(",\"").append(absentDatesText(n).replace("\"","\"\"")).append("\"");
-                for(int w=1;w<=28;w++)for(int d=0;d<5;d++){
+                for(int w=1;w<=Store.totalWeeks(this);w++)for(int d=0;d<5;d++){
                     Integer mk=byDay.get(Store.weekDayDate(this,w,d));
-                    sb.append(",").append(mk==null?"":mk==1?"Absent":"Present");}
+                    sb.append(",").append(!Store.holidayNameOn(this,Store.weekDayDate(this,w,d)).isEmpty()?"Holiday":mk==null?"":mk==1?"Absent":"Present");}
                 sb.append("\n");}
         }else if(section==1){
             sb.append("Class,").append(stuClass).append(",Class discipline report week,").append(stuWeek)
@@ -4756,7 +4983,9 @@ void importStudentNamesExcel(Uri uri){
     /** حضور طالب عبر كل الأسابيع: [حاضر، غائب] */
     int[] attendanceTotals(String name){
         int pres=0,abs=0;
-        for(int v:attendanceByDay(name).values()){if(v==1)abs++;else pres++;}
+        for(java.util.Map.Entry<String,Integer> e:attendanceByDay(name).entrySet()){
+            if(Store.isHoliday(this,e.getKey()))continue;
+            if(e.getValue()==1)abs++;else pres++;}
         return new int[]{pres,abs};
     }
     /** كشف درجات الفصل كاملًا في صفحة PDF واحدة أفقية جاهزة للطباعة:

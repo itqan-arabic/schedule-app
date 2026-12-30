@@ -53,21 +53,88 @@ public class Store {
         return Math.max(70,Math.min(150,v));}
     public static void setFontScaleEn(Context c,int v){
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
-    public static int attWeek(Context c){return Math.max(1,Math.min(28,prefs(c).getInt("attWeek",1)));}
-    // ===== التقويم السنوي الميلادي للعام الدراسي: ٢٨ أسبوعًا، كل أسبوع الأحد–الخميس =====
-    /** بداية العام الدراسي (أحد) yyyy-MM-dd؛ الافتراضي: الأحد قبل ١ سبتمبر من عام الدراسة الحالي */
-    public static String schoolYearStart(Context c){
-        String v=prefs(c).getString("schoolYearStart","");
-        if(v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}"))return v;
-        Calendar now=Calendar.getInstance();
-        int y=now.get(Calendar.MONTH)>=6?now.get(Calendar.YEAR):now.get(Calendar.YEAR)-1;
-        Calendar cal=Calendar.getInstance();cal.clear();cal.set(y,Calendar.SEPTEMBER,1);
-        while(cal.get(Calendar.DAY_OF_WEEK)!=Calendar.SUNDAY)cal.add(Calendar.DAY_OF_YEAR,-1);
-        return fmtDate(cal);
-    }
-    public static void setSchoolYearStart(Context c,String v){
+    public static int attWeek(Context c){return Math.max(1,Math.min(totalWeeks(c),prefs(c).getInt("attWeek",1)));}
+    // ===== التقويم الأكاديمي: فصلان دراسيان + إجازات، أسابيع الأحد–الخميس =====
+    public static class Holiday{public long id;public String name="",start="",end="";}
+    public static class WeekInfo{public int num,term,termWeek;public String start="",end="";
+        public boolean[] holidayDay=new boolean[5];public String[] holidayName=new String[5];
+        public boolean partialHoliday(){for(boolean b:holidayDay)if(b)return true;return false;}}
+    static String prefDate(Context c,String key,String def){
+        String v=prefs(c).getString(key,"");
+        return v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}")?v:def;}
+    static String addDays(String iso,int n){Calendar cal=parseDate(iso);if(cal==null)cal=Calendar.getInstance();
+        cal.add(Calendar.DAY_OF_YEAR,n);return fmtDate(cal);}
+    static String sundayOf(String iso){Calendar cal=parseDate(iso);if(cal==null)cal=Calendar.getInstance();
+        while(cal.get(Calendar.DAY_OF_WEEK)!=Calendar.SUNDAY)cal.add(Calendar.DAY_OF_YEAR,-1);return fmtDate(cal);}
+    /** بداية العام الدراسي (أحد) yyyy-MM-dd؛ الافتراضي: الأحد قبل ١ سبتمبر */
+    public static String schoolYearStart(Context c){return termStart(c,1);}
+    public static void setSchoolYearStart(Context c,String v){setTermStart(c,1,v);}
+    public static String termStart(Context c,int term){
+        if(term==1){String v=prefDate(c,"term1Start","");
+            if(!v.isEmpty())return sundayOf(v);
+            v=prefDate(c,"schoolYearStart","");
+            if(!v.isEmpty())return sundayOf(v);
+            Calendar now=Calendar.getInstance();
+            int y=now.get(Calendar.MONTH)>=6?now.get(Calendar.YEAR):now.get(Calendar.YEAR)-1;
+            Calendar cal=Calendar.getInstance();cal.clear();cal.set(y,Calendar.SEPTEMBER,1);
+            while(cal.get(Calendar.DAY_OF_WEEK)!=Calendar.SUNDAY)cal.add(Calendar.DAY_OF_YEAR,-1);
+            return fmtDate(cal);}
+        String v=prefDate(c,"term2Start","");
+        return v.isEmpty()?addDays(termEnd(c,1),3):sundayOf(v);}
+    public static String termEnd(Context c,int term){
+        String v=prefDate(c,term==1?"term1End":"term2End","");
+        if(!v.isEmpty())return v;
+        // افتراضي متوافق مع القديم: ١٤ أسبوعًا لكل فصل (٢٨ إجمالًا)
+        return addDays(termStart(c,term),13*7+4);}
+    public static void setTermStart(Context c,int term,String v){
+        if(v==null||!v.matches("\\d{4}-\\d{2}-\\d{2}"))return;
+        prefs(c).edit().putString(term==1?"term1Start":"term2Start",sundayOf(v))
+            .putString("schoolYearStart",termStart(c,1)).apply();}
+    public static void setTermEnd(Context c,int term,String v){
         if(v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}"))
-            prefs(c).edit().putString("schoolYearStart",v).apply();}
+            prefs(c).edit().putString(term==1?"term1End":"term2End",v).apply();}
+    public static List<Holiday> holidays(Context c){
+        List<Holiday> out=new ArrayList<>();
+        try{JSONArray a=new JSONArray(prefs(c).getString("holidays","[]"));
+            for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;
+                Holiday h=new Holiday();h.id=o.optLong("id",i+1);h.name=o.optString("name");
+                h.start=o.optString("start");h.end=o.optString("end",h.start);
+                if(parseDate(h.start)!=null&&parseDate(h.end)!=null)out.add(h);}}catch(Exception ignored){}
+        Collections.sort(out,(x,y)->x.start.compareTo(y.start));return out;}
+    public static void saveHolidays(Context c,List<Holiday> list){
+        JSONArray a=new JSONArray();
+        for(Holiday h:list){JSONObject o=new JSONObject();
+            try{o.put("id",h.id);o.put("name",h.name);o.put("start",h.start);o.put("end",h.end);}catch(Exception ignored){}
+            a.put(o);}
+        prefs(c).edit().putString("holidays",a.toString()).apply();}
+    public static String holidayNameOn(Context c,String date){
+        for(Holiday h:holidays(c))if(date.compareTo(h.start)>=0&&date.compareTo(h.end)<=0)
+            return h.name.isEmpty()?"إجازة":h.name;
+        return "";}
+    public static boolean isHoliday(Context c,String date){return !holidayNameOn(c,date).isEmpty();}
+    /** أسابيع الدراسة: كل أحد داخل حدود الفصل، وتُستبعد الأسابيع التي كل أيامها إجازة من الترقيم */
+    public static List<WeekInfo> weeks(Context c){
+        List<WeekInfo> out=new ArrayList<>();int num=0;
+        for(int term=1;term<=2;term++){
+            Calendar cur=parseDate(termStart(c,term));Calendar end=parseDate(termEnd(c,term));
+            if(cur==null||end==null||end.before(cur))continue;
+            int tw=0,guard=0;
+            while(!cur.after(end)&&guard++<60){
+                WeekInfo w=new WeekInfo();w.term=term;w.start=fmtDate(cur);w.end=addDays(w.start,4);
+                boolean allHoliday=true;
+                for(int d=0;d<5;d++){String dt=addDays(w.start,d);
+                    w.holidayName[d]=holidayNameOn(c,dt);w.holidayDay[d]=!w.holidayName[d].isEmpty();
+                    if(dt.compareTo(termEnd(c,term))>0){w.holidayDay[d]=true;if(w.holidayName[d].isEmpty())w.holidayName[d]="خارج الفصل";}
+                    if(!w.holidayDay[d])allHoliday=false;}
+                if(!allHoliday){w.num=++num;w.termWeek=++tw;out.add(w);}
+                cur.add(Calendar.DAY_OF_YEAR,7);}}
+        if(out.isEmpty()){WeekInfo w=new WeekInfo();w.num=1;w.term=1;w.termWeek=1;
+            w.start=termStart(c,1);w.end=addDays(w.start,4);out.add(w);}
+        return out;}
+    public static int totalWeeks(Context c){return weeks(c).size();}
+    public static WeekInfo weekInfo(Context c,int week){
+        List<WeekInfo> ws=weeks(c);
+        return ws.get(Math.max(1,Math.min(ws.size(),week))-1);}
     public static Calendar parseDate(String s){
         if(s==null)return null;
         String[] p=s.split("-");if(p.length!=3)return null;
@@ -78,21 +145,19 @@ public class Store {
     public static String fmtDate(Calendar cal){
         return String.format(Locale.US,"%04d-%02d-%02d",
             cal.get(Calendar.YEAR),cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));}
-    /** تاريخ يوم دراسي: الأسبوع ١–٢٨، اليوم ٠=الأحد … ٤=الخميس */
+    /** تاريخ يوم دراسي حسب التقويم الأكاديمي: اليوم ٠=الأحد … ٤=الخميس */
     public static String weekDayDate(Context c,int week,int day){
-        Calendar cal=parseDate(schoolYearStart(c));
-        if(cal==null)cal=Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_YEAR,(Math.max(1,Math.min(28,week))-1)*7+Math.max(0,Math.min(4,day)));
-        return fmtDate(cal);
-    }
-    /** رقم الأسبوع الدراسي لتاريخ ميلادي، مقيدًا ١–٢٨ */
+        return addDays(weekInfo(c,week).start,Math.max(0,Math.min(4,day)));}
+    /** رقم الأسبوع الدراسي لتاريخ؛ أيام الإجازة/بين الفصلين تُقرَّب لأقرب أسبوع دراسة */
     public static int weekOfDate(Context c,String date){
-        Calendar start=parseDate(schoolYearStart(c)),d=parseDate(date);
-        if(start==null||d==null)return attWeek(c);
-        long diff=(d.getTimeInMillis()-start.getTimeInMillis())/86400000L;
-        return (int)Math.max(1,Math.min(28,diff/7+1));
-    }
-    public static void setAttWeek(Context c,int v){prefs(c).edit().putInt("attWeek",Math.max(1,Math.min(28,v))).apply();}
+        if(parseDate(date)==null)return attWeek(c);
+        List<WeekInfo> ws=weeks(c);int best=1;long bestDiff=Long.MAX_VALUE;
+        for(WeekInfo w:ws){
+            if(date.compareTo(w.start)>=0&&date.compareTo(addDays(w.start,6))<=0)return w.num;
+            long diff=Math.abs(parseDate(date).getTimeInMillis()-parseDate(w.start).getTimeInMillis());
+            if(diff<bestDiff){bestDiff=diff;best=w.num;}}
+        return best;}
+    public static void setAttWeek(Context c,int v){prefs(c).edit().putInt("attWeek",Math.max(1,Math.min(totalWeeks(c),v))).apply();}
     public static boolean oldAttMigrated(Context c){return prefs(c).getBoolean("oldAttMigrated",false);}
     public static void setOldAttMigrated(Context c){prefs(c).edit().putBoolean("oldAttMigrated",true).apply();}
     public static boolean examMaxV2(Context c){return prefs(c).getBoolean("examMaxV2",false);}
@@ -123,6 +188,8 @@ public class Store {
             s.put("myTeacher",myTeacher(c));s.put("appIcon",appIcon(c));s.put("autoMute",autoMute(c));
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
             s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));s.put("schoolYearStart",schoolYearStart(c));
+            s.put("term1Start",termStart(c,1));s.put("term1End",termEnd(c,1));s.put("term2Start",termStart(c,2));s.put("term2End",termEnd(c,2));
+            JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);hol.put(ho);}s.put("holidays",hol);
             root.put("settings",s);
             return root.toString(2);
         }catch(Exception e){return "{}";}
@@ -160,8 +227,11 @@ public class Store {
                 ed.putInt("fontSize",s.optInt("fontSize",1));
                 if(s.has("fontScaleAr"))ed.putInt("fontScaleAr",Math.max(70,Math.min(150,s.optInt("fontScaleAr",100))));
                 if(s.has("fontScaleEn"))ed.putInt("fontScaleEn",Math.max(70,Math.min(150,s.optInt("fontScaleEn",100))));
-                if(s.has("attWeek"))ed.putInt("attWeek",Math.max(1,Math.min(28,s.optInt("attWeek",1))));
+                if(s.has("attWeek"))ed.putInt("attWeek",Math.max(1,s.optInt("attWeek",1)));
                 if(s.has("schoolYearStart"))ed.putString("schoolYearStart",s.optString("schoolYearStart",""));
+                for(String k:new String[]{"term1Start","term1End","term2Start","term2End"})
+                    if(s.has(k))ed.putString(k,s.optString(k,""));
+                if(s.has("holidays"))ed.putString("holidays",s.optJSONArray("holidays")==null?"[]":s.optJSONArray("holidays").toString());
             }
             ed.apply();
             return entries.length();
