@@ -15,11 +15,13 @@ import java.util.*;
 /** تحديث التطبيق من GitHub: فحص تلقائي يومي + سجل تغييرات + نسخ احتياطي قبل التثبيت */
 public class Updater {
     static final String VERSION_URL="https://raw.githubusercontent.com/itqan-arabic/schedule-app/main/version.json";
-    static final int CURRENT_CODE=27;
-    static final String CURRENT_NAME="3.7.0";
+    static final int FALLBACK_CODE=29;
+    static final String FALLBACK_NAME="3.8.1";
+    static int currentCode(Context c){try{return (int)c.getPackageManager().getPackageInfo(c.getPackageName(),0).getLongVersionCode();}catch(Exception e){return FALLBACK_CODE;}}
+    static String currentName(Context c){try{String n=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;return n==null?FALLBACK_NAME:n;}catch(Exception e){return FALLBACK_NAME;}}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("updater",Context.MODE_PRIVATE);}
     /** هل يوجد تحديث معروف من آخر فحص؟ */
-    public static boolean updateAvailable(Context c){return prefs(c).getInt("pendingCode",0)>CURRENT_CODE;}
+    public static boolean updateAvailable(Context c){return prefs(c).getInt("pendingCode",0)>currentCode(c);}
     public static String pendingName(Context c){return prefs(c).getString("pendingName","");}
     /** فحص تلقائي صامت عند الفتح، مرة واحدة يوميًا على الأكثر */
     public static void autoCheck(final Activity a,final Runnable onDone){
@@ -72,9 +74,9 @@ public class Updater {
                 final String url=j.optString("apkUrl","");
                 final String changes=changelogText(j);
                 a.runOnUiThread(()->{
-                    if(code<=CURRENT_CODE){
+                    if(code<=currentCode(a)){
                         new AlertDialog.Builder(a).setTitle(Lang.tr("تحديث التطبيق"))
-                          .setMessage(Lang.tr("أنت تستخدم أحدث إصدار")+" ("+CURRENT_NAME+")"
+                          .setMessage(Lang.tr("أنت تستخدم أحدث إصدار")+" ("+currentName(a)+")"
                               +(changes.isEmpty()?"":"\n\n"+changes))
                           .setPositiveButton(Lang.tr("حسنًا"),null).show();
                     }else{
@@ -92,9 +94,13 @@ public class Updater {
             }}).start();
     }
     static String fetch(String u)throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
+        // كسر كاش GitHub الخام (max-age=300) حتى يرى الفحص اليدوي أحدث نسخة فورًا
+        String bust=u+(u.contains("?")?"&":"?")+"t="+System.currentTimeMillis();
+        HttpURLConnection c=(HttpURLConnection)new URL(bust).openConnection();
         c.setConnectTimeout(15000);c.setReadTimeout(20000);
-        c.setRequestProperty("Cache-Control","no-cache");
+        c.setUseCaches(false);c.setDefaultUseCaches(false);
+        c.setRequestProperty("Cache-Control","no-cache, no-store, max-age=0");
+        c.setRequestProperty("Pragma","no-cache");
         InputStream in=c.getInputStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
         byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)b.write(buf,0,n);
         in.close();return b.toString("UTF-8");

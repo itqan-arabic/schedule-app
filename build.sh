@@ -8,7 +8,7 @@ APP=$HOME/workspace/teacher-schedule-app
 cd "$APP"
 rm -rf build && mkdir -p build/compiled build/classes build/dex build/gen
 $BT/aapt2 compile --dir res -o build/compiled/res.zip
-$BT/aapt2 link -o build/unsigned.apk -I $SDK/platforms/android-34/android.jar --manifest AndroidManifest.xml build/compiled/res.zip --java build/gen --min-sdk-version 24 --target-sdk-version 34 --version-code 28 --version-name 3.8.0 -A assets
+$BT/aapt2 link -o build/unsigned.apk -I $SDK/platforms/android-34/android.jar --manifest AndroidManifest.xml build/compiled/res.zip --java build/gen --min-sdk-version 24 --target-sdk-version 34 --version-code 29 --version-name 3.8.1 -A assets
 find src build/gen -name '*.java' > build/sources.txt
 $JAVA_HOME/bin/javac -encoding UTF-8 -source 8 -target 8 -cp $SDK/platforms/android-34/android.jar:libs/extracted/classes.jar -d build/classes @build/sources.txt
 $BT/d8 --release --lib $SDK/platforms/android-34/android.jar --min-api 24 --output build/dex $(find build/classes -name '*.class') libs/extracted/classes.jar

@@ -16,7 +16,7 @@ import android.widget.*;
 import java.util.*;
 import java.io.InputStream;
 
-/** Schedule 3.8.0 — جداول الطلاب / جداول المعلمين / الإشراف */
+/** Schedule 3.8.1 — جداول الطلاب / جداول المعلمين / الإشراف */
 public class MainActivity extends Activity {
     // لوحة الألوان
     boolean dark;
@@ -1162,7 +1162,7 @@ public class MainActivity extends Activity {
             }
         }
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 3.8.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 3.8.1",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));

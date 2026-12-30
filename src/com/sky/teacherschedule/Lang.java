@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 3.8.0","Schedule — version 3.8.0"},
+        {"Schedule — إصدار 3.8.1","Schedule — version 3.8.1"},
         {"✓× الحضور والغياب","✓× Attendance"},{"⭐ السلوك والمشاركة والواجب","⭐ Behavior, participation & homework"},
         {"📝 درجات الاختبارات","📝 Exam grades"},
         {"اختر الفصل ثم القسم: الحضور والغياب، أو درجات السلوك والمشاركة والواجب أسبوعيًا من ٥، أو درجات الكويز والاختبار النهائي","Choose a class, then a section: attendance, weekly behavior/participation/homework out of 5, or quiz and final exam grades"},
