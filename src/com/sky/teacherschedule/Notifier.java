@@ -1,0 +1,151 @@
+package com.sky.teacherschedule;
+import android.app.*;
+import android.content.*;
+import android.os.Build;
+import java.util.*;
+public class Notifier {
+    static boolean mine(Context c,String teacher){
+        String me=Store.myTeacher(c);
+        return me.isEmpty()||me.equalsIgnoreCase(teacher==null?"":teacher.trim());
+    }
+    static void setAlarm(Context c,long when,PendingIntent pi){
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        try{
+            if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms())
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+        }catch(Exception ex){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);}
+    }
+    public static void scheduleAll(Context c){
+        scheduleDuties(c);
+        scheduleCovers(c);
+        scheduleEvents(c);
+        scheduleMute(c);
+        NextLessonWidget.updateAll(c);
+        WidgetCommon.updateAll(c);
+        if(!Store.lessonAlert(c)) return;
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        int lead=Store.lead(c);
+        for(Store.Entry e:Store.load(c)){ if(!mine(c,e.teacher))continue;
+            Intent i=new Intent(c,AlarmReceiver.class);
+            i.putExtra("id",e.id);i.putExtra("teacher",e.teacher);i.putExtra("subject",e.subject);
+            i.putExtra("classes",e.classes);i.putExtra("start",e.start);i.putExtra("lead",lead);
+            PendingIntent pi=PendingIntent.getBroadcast(c,(int)(e.id%100000000),i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            long when=next(e.day,e.start,lead);
+            try{
+                if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms())
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+                else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+            }catch(Exception ex){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);}
+        }
+    }
+    /** تنبيها إشراف البوابة: 6:00 صباحًا و12:00 قبل الانصراف في تاريخ المهمة. */
+    public static void scheduleDuties(Context c){
+        if(!Store.dutyAlert(c)) return;
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        int morning=6*60+15-Store.dutyLead(c);
+        for(Store.Duty d:Store.loadDuties(c)){ if(!mine(c,d.teacher))continue;
+            int[][] times;
+            if(d.type==null||d.type.equals("بوابة")) times=new int[][]{{morning/60,morning%60,1},{12,0,2}};
+            else {int t=Math.max(0,d.start-Store.dutyLead(c)); times=new int[][]{{t/60,t%60,3}};}
+            for(int[] t:times){
+                try{
+                    String[] pp=d.date.split("-");
+                    Calendar cal=Calendar.getInstance();
+                    cal.set(Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2]),t[0],t[1],0);
+                    cal.set(Calendar.MILLISECOND,0);
+                    if(cal.getTimeInMillis()<=System.currentTimeMillis()) continue;
+                    Intent i=new Intent(c,AlarmReceiver.class);
+                    i.putExtra("duty",true);i.putExtra("id",d.id*10+t[2]);
+                    i.putExtra("teacher",d.teacher);i.putExtra("date",d.date);
+                    i.putExtra("phase",t[2]);i.putExtra("type",d.type);
+                    i.putExtra("start",d.start);i.putExtra("end",d.end);
+                    PendingIntent pi=PendingIntent.getBroadcast(c,(int)((d.id*10+t[2])%100000000),i,
+                        PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                    if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms())
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.getTimeInMillis(),pi);
+                    else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.getTimeInMillis(),pi);
+                }catch(Exception ignored){}
+            }
+        }
+    }
+    /** تنبيه حصص الاحتياطي/التبديل قبل موعدها بمدة التنبيه المضبوطة */
+    public static void scheduleCovers(Context c){
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        int lead=Store.lead(c);
+        for(Store.Cover v:Store.loadCovers(c)){ if(!mine(c,v.teacher))continue;
+            try{
+                String[] pp=v.date.split("-");
+                Calendar cal=Calendar.getInstance();
+                cal.set(Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2]),v.start/60,v.start%60,0);
+                cal.set(Calendar.MILLISECOND,0);cal.add(Calendar.MINUTE,-lead);
+                if(cal.getTimeInMillis()<=System.currentTimeMillis()) continue;
+                Intent i=new Intent(c,AlarmReceiver.class);
+                i.putExtra("cover",true);i.putExtra("id",v.id);
+                i.putExtra("teacher",v.teacher);i.putExtra("subject",v.subject);
+                i.putExtra("classes",v.classes);i.putExtra("start",v.start);
+                i.putExtra("kind",v.kind);i.putExtra("withTeacher",v.withTeacher);i.putExtra("lead",lead);
+                PendingIntent pi=PendingIntent.getBroadcast(c,(int)((v.id^0x5eed)%100000000),i,
+                    PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms())
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.getTimeInMillis(),pi);
+                else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.getTimeInMillis(),pi);
+            }catch(Exception ignored){}
+        }
+    }
+    /** تنبيه التقويم المدرسي: 8 صباحًا قبل الحدث بعدد الأيام المضبوط */
+    public static void scheduleEvents(Context c){
+        org.json.JSONArray a=Store.jsonArray(c,"events");
+        for(int k=0;k<a.length();k++){
+            org.json.JSONObject o=a.optJSONObject(k);if(o==null)continue;
+            try{
+                String[] pp=o.optString("date").split("-");
+                Calendar cal=Calendar.getInstance();
+                cal.set(Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2]),8,0,0);
+                cal.set(Calendar.MILLISECOND,0);
+                cal.add(Calendar.DAY_OF_YEAR,-o.optInt("remindDays",1));
+                if(cal.getTimeInMillis()<=System.currentTimeMillis())continue;
+                Intent i=new Intent(c,AlarmReceiver.class);
+                i.putExtra("event",true);i.putExtra("id",o.optLong("id"));
+                i.putExtra("title",o.optString("title"));i.putExtra("kind",o.optString("kind"));
+                i.putExtra("date",o.optString("date"));i.putExtra("notes",o.optString("notes"));
+                PendingIntent pi=PendingIntent.getBroadcast(c,(int)((o.optLong("id")^0xe7e7)%100000000),i,
+                    PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                setAlarm(c,cal.getTimeInMillis(),pi);
+            }catch(Exception ignored){}
+        }
+    }
+    /** كتم تلقائي أثناء حصصي (أو كل الحصص إن لم يُختر معلم): عند البداية والنهاية */
+    public static void scheduleMute(Context c){
+        if(!Store.autoMute(c))return;
+        for(Store.Entry e:Store.load(c)){
+            if(!mine(c,e.teacher))continue;
+            for(int phase=0;phase<2;phase++){
+                Intent i=new Intent(c,AlarmReceiver.class);
+                i.putExtra("mute",phase==0?1:0);i.putExtra("id",e.id);
+                PendingIntent pi=PendingIntent.getBroadcast(c,(int)((e.id^0x9a7e^phase)%100000000),i,
+                    PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                setAlarm(c,next(e.day,phase==0?e.start:e.end,0),pi);
+            }
+        }
+    }
+    static long next(int day,int startMin,int lead){
+        // day 0=Sunday .. 4=Thursday ; Calendar SUNDAY=1
+        Calendar cal=Calendar.getInstance();
+        cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0);
+        int targetDow=day+1;
+        int curDow=cal.get(Calendar.DAY_OF_WEEK);
+        int add=(targetDow-curDow+7)%7;
+        cal.add(Calendar.DAY_OF_YEAR,add);
+        cal.set(Calendar.HOUR_OF_DAY,startMin/60);cal.set(Calendar.MINUTE,startMin%60);
+        cal.add(Calendar.MINUTE,-lead);
+        if(cal.getTimeInMillis()<=System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR,7);
+        return cal.getTimeInMillis();
+    }
+    public static void cancel(Context c,long id){
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        Intent i=new Intent(c,AlarmReceiver.class);
+        PendingIntent pi=PendingIntent.getBroadcast(c,(int)(id%100000000),i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        am.cancel(pi);
+    }
+}

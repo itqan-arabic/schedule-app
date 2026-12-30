@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="app_name">Schedule</string>
+<string name="widget_name">Next lesson</string>
+<string name="widget_supervisor_name">Class supervisor</string>
+<string name="widget_teacher_name">Teacher lessons</string>
+<string name="widget_class_name">Class lessons</string>
+<string name="widget_students_name">Class students</string>
+</resources>

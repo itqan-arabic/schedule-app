@@ -1,0 +1,236 @@
+package com.sky.teacherschedule;
+import android.content.*;
+import org.json.*;
+import java.util.*;
+public class Store {
+    public static final String[] DAYS={"الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"};
+    public static class Entry{
+        public long id; public String teacher="",subject="",classes="",notes="",supervisor="",source=""; // source: class|teacher|manual
+        public int day,start,end; // minutes
+    }
+    /** حصة احتياطي أو تبديل بتاريخ محدد */
+    public static class Cover{
+        public long id; public String date="",teacher="",subject="",classes="",kind="احتياطي",withTeacher="",notes="";
+        public int start,end;
+    }
+    public static List<Cover> loadCovers(Context c){
+        List<Cover> out=new ArrayList<>();
+        try{
+            JSONArray a=new JSONArray(prefs(c).getString("covers","[]"));
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);Cover v=new Cover();
+                v.id=o.optLong("id");v.date=o.optString("date");v.teacher=o.optString("teacher");
+                v.subject=o.optString("subject");v.classes=o.optString("classes");v.kind=o.optString("kind","احتياطي");
+                v.withTeacher=o.optString("withTeacher");v.notes=o.optString("notes");
+                v.start=o.optInt("start");v.end=o.optInt("end");out.add(v);}
+        }catch(Exception ignored){}
+        Collections.sort(out,(x,y)->x.date.equals(y.date)?x.start-y.start:x.date.compareTo(y.date));
+        return out;
+    }
+    public static void saveCovers(Context c,List<Cover> list){
+        JSONArray a=new JSONArray();
+        for(Cover v:list){JSONObject o=new JSONObject();
+            try{o.put("id",v.id);o.put("date",v.date);o.put("teacher",v.teacher);o.put("subject",v.subject);
+            o.put("classes",v.classes);o.put("kind",v.kind);o.put("withTeacher",v.withTeacher);
+            o.put("notes",v.notes);o.put("start",v.start);o.put("end",v.end);}catch(Exception ignored){}
+            a.put(o);}
+        prefs(c).edit().putString("covers",a.toString()).apply();
+    }
+    public static int colorTheme(Context c){return prefs(c).getInt("colorTheme",0);}
+    public static void setColorTheme(Context c,int v){prefs(c).edit().putInt("colorTheme",v).apply();}
+    public static int fontSize(Context c){return prefs(c).getInt("fontSize",1);} // قديم: 0 صغير 1 متوسط 2 كبير
+    public static void setFontSize(Context c,int v){prefs(c).edit().putInt("fontSize",v).apply();}
+    /** حجم الخط العربي بالنسبة المئوية 70-150، يرث الإعداد القديم عند أول مرة */
+    public static int fontScaleAr(Context c){
+        int v=prefs(c).getInt("fontScaleAr",-1);
+        if(v<0)v=new int[]{90,100,115}[Math.max(0,Math.min(2,fontSize(c)))];
+        return Math.max(70,Math.min(150,v));}
+    public static void setFontScaleAr(Context c,int v){
+        prefs(c).edit().putInt("fontScaleAr",Math.max(70,Math.min(150,v))).apply();}
+    /** حجم الخط الإنجليزي بالنسبة المئوية 70-150، يرث الإعداد القديم عند أول مرة */
+    public static int fontScaleEn(Context c){
+        int v=prefs(c).getInt("fontScaleEn",-1);
+        if(v<0)v=new int[]{90,100,115}[Math.max(0,Math.min(2,fontSize(c)))];
+        return Math.max(70,Math.min(150,v));}
+    public static void setFontScaleEn(Context c,int v){
+        prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
+    public static int appIcon(Context c){return prefs(c).getInt("appIcon",0);}
+    public static void setAppIcon(Context c,int v){prefs(c).edit().putInt("appIcon",v).apply();}
+    public static boolean lessonAlert(Context c){return prefs(c).getBoolean("lessonAlert",true);}
+    public static void setLessonAlert(Context c,boolean v){prefs(c).edit().putBoolean("lessonAlert",v).apply();}
+    /** نسخة احتياطية JSON كاملة: حصص + إشراف + احتياطي/تبديل + إعدادات */
+    public static String exportJson(Context c){
+        try{
+            JSONObject root=new JSONObject();
+            root.put("app","teacher-schedule");root.put("version",3);
+            root.put("entries",new JSONArray(prefs(c).getString("entries","[]")));
+            root.put("duties",new JSONArray(prefs(c).getString("duties","[]")));
+            root.put("covers",new JSONArray(prefs(c).getString("covers","[]")));
+            root.put("students",jsonObject(c,"students"));
+            root.put("attendance",jsonArray(c,"attendance"));
+            root.put("studentRecords",jsonArray(c,"studentRecords"));
+            root.put("grades",jsonArray(c,"grades"));
+            root.put("events",jsonArray(c,"events"));
+            JSONObject s=new JSONObject();
+            s.put("lead",lead(c));s.put("alertSound",sound(c));s.put("dutyAlert",dutyAlert(c));
+            s.put("dutyLead",dutyLead(c));s.put("lessonAlert",lessonAlert(c));
+            s.put("dark",dark(c));s.put("langEn",langEn(c));
+            s.put("myTeacher",myTeacher(c));s.put("appIcon",appIcon(c));s.put("autoMute",autoMute(c));
+            s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
+            s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));
+            root.put("settings",s);
+            return root.toString(2);
+        }catch(Exception e){return "{}";}
+    }
+    /** استعادة نسخة احتياطية؛ ترجع عدد الحصص أو -1 عند الفشل */
+    public static int importJson(Context c,String json){
+        try{
+            JSONObject root=new JSONObject(json);
+            JSONArray entries=root.getJSONArray("entries");
+            SharedPreferences.Editor ed=prefs(c).edit();
+            ed.putString("entries",entries.toString());
+            if(root.has("duties"))ed.putString("duties",root.getJSONArray("duties").toString());
+            if(root.has("covers"))ed.putString("covers",root.getJSONArray("covers").toString());
+            if(root.has("students"))ed.putString("students",root.getJSONObject("students").toString());
+            if(root.has("attendance"))ed.putString("attendance",root.getJSONArray("attendance").toString());
+            if(root.has("studentRecords"))ed.putString("studentRecords",root.getJSONArray("studentRecords").toString());
+            if(root.has("grades"))ed.putString("grades",root.getJSONArray("grades").toString());
+            if(root.has("events"))ed.putString("events",root.getJSONArray("events").toString());
+            if(root.has("settings")){
+                JSONObject s=root.getJSONObject("settings");
+                ed.putInt("lead",s.optInt("lead",5));ed.putInt("alertSound",s.optInt("alertSound",0));
+                ed.putBoolean("dutyAlert",s.optBoolean("dutyAlert",true));
+                ed.putInt("dutyLead",s.optInt("dutyLead",15));
+                ed.putBoolean("lessonAlert",s.optBoolean("lessonAlert",true));
+                ed.putBoolean("dark",s.optBoolean("dark",false));
+                ed.putBoolean("langEn",s.optBoolean("langEn",false));
+                ed.putString("myTeacher",s.optString("myTeacher",""));
+                ed.putBoolean("autoMute",s.optBoolean("autoMute",false));
+                ed.putInt("appIcon",s.optInt("appIcon",0));
+                ed.putInt("colorTheme",s.optInt("colorTheme",0));
+                ed.putInt("fontSize",s.optInt("fontSize",1));
+                if(s.has("fontScaleAr"))ed.putInt("fontScaleAr",Math.max(70,Math.min(150,s.optInt("fontScaleAr",100))));
+                if(s.has("fontScaleEn"))ed.putInt("fontScaleEn",Math.max(70,Math.min(150,s.optInt("fontScaleEn",100))));
+            }
+            ed.apply();
+            return entries.length();
+        }catch(Exception e){return -1;}
+    }
+    public static class Duty{
+        public long id; public String teacher="",date="",dayName=""; // date yyyy-MM-dd
+        public String type="بوابة",notes=""; // بوابة | فسحة | ممرات
+        public int start=375,end=420;
+    }
+    // ===== بيانات الدفعة الثانية: طلاب/حضور/درجات/فعاليات (JSON في التفضيلات) =====
+    public static JSONArray jsonArray(Context c,String key){
+        try{return new JSONArray(prefs(c).getString(key,"[]"));}catch(Exception e){return new JSONArray();}
+    }
+    public static void putJsonArray(Context c,String key,JSONArray a){prefs(c).edit().putString(key,a.toString()).apply();}
+    public static JSONObject jsonObject(Context c,String key){
+        try{return new JSONObject(prefs(c).getString(key,"{}"));}catch(Exception e){return new JSONObject();}
+    }
+    public static void putJsonObject(Context c,String key,JSONObject o){prefs(c).edit().putString(key,o.toString()).apply();}
+    public static List<String> students(Context c,String cls){
+        List<String> out=new ArrayList<>();
+        JSONArray a=jsonObject(c,"students").optJSONArray(cls);
+        if(a!=null)for(int i=0;i<a.length();i++){String n=a.optString(i).trim();if(!n.isEmpty())out.add(n);}
+        return out;
+    }
+    public static void saveStudents(Context c,String cls,List<String> names){
+        JSONObject o=jsonObject(c,"students");JSONArray a=new JSONArray();
+        for(String n:names)if(!n.trim().isEmpty())a.put(n.trim());
+        try{o.put(cls,a);}catch(Exception ignored){}
+        putJsonObject(c,"students",o);
+    }
+    public static String myTeacher(Context c){return prefs(c).getString("myTeacher","");}
+    public static void setMyTeacher(Context c,String v){prefs(c).edit().putString("myTeacher",v==null?"":v).apply();}
+    public static boolean autoMute(Context c){return prefs(c).getBoolean("autoMute",false);}
+    public static void setAutoMute(Context c,boolean v){prefs(c).edit().putBoolean("autoMute",v).apply();}
+    public static boolean lockEnabled(Context c){return prefs(c).getBoolean("lockEnabled",false)&&!prefs(c).getString("pinHash","").isEmpty();}
+    public static void setPin(Context c,String pin){
+        prefs(c).edit().putString("pinHash",pin==null||pin.isEmpty()?"":sha256("ts-lock:"+pin))
+            .putBoolean("lockEnabled",pin!=null&&!pin.isEmpty()).apply();
+    }
+    public static boolean checkPin(Context c,String pin){
+        return pin!=null&&sha256("ts-lock:"+pin).equals(prefs(c).getString("pinHash",""));
+    }
+    static String sha256(String s){
+        try{byte[] d=java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));
+            StringBuilder b=new StringBuilder();for(byte x:d)b.append(String.format(Locale.US,"%02x",x));return b.toString();
+        }catch(Exception e){return "";}
+    }
+    public static List<Duty> loadDuties(Context c){
+        List<Duty> out=new ArrayList<>();
+        try{
+            JSONArray a=new JSONArray(prefs(c).getString("duties","[]"));
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);Duty d=new Duty();
+                d.id=o.optLong("id");d.teacher=o.optString("teacher");
+                d.date=o.optString("date");d.dayName=o.optString("dayName");
+                d.type=o.optString("type","بوابة");d.notes=o.optString("notes");
+                d.start=o.optInt("start",375);d.end=o.optInt("end",420);out.add(d);}
+        }catch(Exception ignored){}
+        Collections.sort(out,(x,y)->x.date.compareTo(y.date));
+        return out;
+    }
+    public static void saveDuties(Context c,List<Duty> list){
+        JSONArray a=new JSONArray();
+        for(Duty d:list){JSONObject o=new JSONObject();
+            try{o.put("id",d.id);o.put("teacher",d.teacher);o.put("date",d.date);o.put("dayName",d.dayName);
+            o.put("type",d.type);o.put("notes",d.notes);o.put("start",d.start);o.put("end",d.end);}catch(Exception ignored){}
+            a.put(o);}
+        prefs(c).edit().putString("duties",a.toString()).apply();
+    }
+    static SharedPreferences prefs(Context c){return c.getSharedPreferences("schedule",Context.MODE_PRIVATE);}
+    public static boolean dark(Context c){return prefs(c).getBoolean("dark",false);}
+    public static void setDark(Context c,boolean v){prefs(c).edit().putBoolean("dark",v).apply();}
+    /** لغة الواجهة: false عربية (افتراضي) / true إنجليزية */
+    public static boolean langEn(Context c){return prefs(c).getBoolean("langEn",false);}
+    public static void setLangEn(Context c,boolean v){prefs(c).edit().putBoolean("langEn",v).apply();}
+    public static int lead(Context c){return prefs(c).getInt("lead",5);}
+    public static int sound(Context c){return prefs(c).getInt("alertSound",0);}
+    public static void setSound(Context c,int v){prefs(c).edit().putInt("alertSound",v).apply();}
+    public static boolean dutyAlert(Context c){return prefs(c).getBoolean("dutyAlert",true);}
+    public static void setDutyAlert(Context c,boolean v){prefs(c).edit().putBoolean("dutyAlert",v).apply();}
+    public static int dutyLead(Context c){return prefs(c).getInt("dutyLead",15);}
+    public static void setDutyLead(Context c,int v){prefs(c).edit().putInt("dutyLead",v).apply();}
+    public static void setLead(Context c,int v){prefs(c).edit().putInt("lead",v).apply();}
+    public static List<Entry> load(Context c){
+        List<Entry> out=new ArrayList<>();
+        try{
+            JSONArray a=new JSONArray(prefs(c).getString("entries","[]"));
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);Entry e=new Entry();
+                e.id=o.optLong("id");e.teacher=o.optString("teacher");e.subject=o.optString("subject");
+                e.classes=o.optString("classes");e.notes=o.optString("notes");e.supervisor=o.optString("supervisor");e.source=o.optString("source");e.day=o.optInt("day");
+                e.start=o.optInt("start");e.end=o.optInt("end");out.add(e);}
+        }catch(Exception ignored){}
+        migrateClassSupervisors(out);
+        Collections.sort(out,(x,y)-> x.day!=y.day? x.day-y.day : x.start-y.start);
+        return out;
+    }
+    /** تنظيف بيانات قديمة: جدول فصل كامل أُدخل باسم مشرف الفصل كأنه معلم (قبل 2.3.1).
+        العلامة: معلم واحد له 25+ حصة مستوردة من aSc وكلها لفصل واحد فقط. */
+    static void migrateClassSupervisors(List<Entry> list){
+        Map<String,List<Entry>> byTeacher=new HashMap<>();
+        for(Entry e:list){
+            if(e.source.isEmpty()&&e.notes.contains("aSc")&&!e.teacher.trim().isEmpty()
+               &&!e.teacher.equals("معلم غير محدد"))
+                byTeacher.computeIfAbsent(e.teacher.trim(),k->new ArrayList<>()).add(e);
+        }
+        for(Map.Entry<String,List<Entry>> en:byTeacher.entrySet()){
+            List<Entry> es=en.getValue();
+            if(es.size()<25) continue;
+            Set<String> cls=new HashSet<>();
+            for(Entry e:es) cls.add(e.classes.trim().toUpperCase(Locale.US));
+            if(cls.size()!=1) continue;
+            for(Entry e:es){ e.supervisor=en.getKey(); e.teacher=""; e.source="class"; }
+        }
+    }
+    public static void save(Context c,List<Entry> list){
+        JSONArray a=new JSONArray();
+        for(Entry e:list){JSONObject o=new JSONObject();
+            try{o.put("id",e.id);o.put("teacher",e.teacher);o.put("subject",e.subject);o.put("classes",e.classes);o.put("supervisor",e.supervisor);o.put("source",e.source);
+            o.put("notes",e.notes);o.put("day",e.day);o.put("start",e.start);o.put("end",e.end);}catch(Exception ignored){}
+            a.put(o);}
+        prefs(c).edit().putString("entries",a.toString()).apply();
+    }
+    public static String fmt(int m){return String.format(Locale.US,"%02d:%02d",m/60,m%60);}
+}
