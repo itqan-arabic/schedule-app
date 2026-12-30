@@ -55,6 +55,8 @@ public class Store {
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
     public static int attWeek(Context c){return Math.max(1,Math.min(28,prefs(c).getInt("attWeek",1)));}
     public static void setAttWeek(Context c,int v){prefs(c).edit().putInt("attWeek",Math.max(1,Math.min(28,v))).apply();}
+    public static boolean oldAttMigrated(Context c){return prefs(c).getBoolean("oldAttMigrated",false);}
+    public static void setOldAttMigrated(Context c){prefs(c).edit().putBoolean("oldAttMigrated",true).apply();}
     public static boolean examMaxV2(Context c){return prefs(c).getBoolean("examMaxV2",false);}
     public static void setExamMaxV2(Context c){prefs(c).edit().putBoolean("examMaxV2",true).apply();}
     public static int appIcon(Context c){return prefs(c).getInt("appIcon",0);}

@@ -12,11 +12,11 @@ import java.io.*;
 import java.net.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
-/** تحديث التطبيق من GitHub: فحص تلقائي يومي + سجل تغييرات + نسخ احتياطي قبل التثبيت */
+/** تحديث التطبيق من GitHub: فحص تلقائي يومي + نسخ احتياطي قبل التثبيت (دون عرض سجل تغييرات) */
 public class Updater {
     static final String VERSION_URL="https://raw.githubusercontent.com/itqan-arabic/schedule-app/main/version.json";
-    static final int FALLBACK_CODE=30;
-    static final String FALLBACK_NAME="4.0.1";
+    static final int FALLBACK_CODE=34;
+    static final String FALLBACK_NAME="4.2.0";
     static int currentCode(Context c){try{return (int)c.getPackageManager().getPackageInfo(c.getPackageName(),0).getLongVersionCode();}catch(Exception e){return FALLBACK_CODE;}}
     static String currentName(Context c){try{String n=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;return n==null?FALLBACK_NAME:n;}catch(Exception e){return FALLBACK_NAME;}}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("updater",Context.MODE_PRIVATE);}
@@ -43,26 +43,6 @@ public class Updater {
             .putString("pendingJson",j.toString())
             .apply();
     }
-    /** نص سجل التغييرات: notes + changelog + history (متوافق مع الصيغة القديمة) */
-    static String changelogText(JSONObject j){
-        StringBuilder sb=new StringBuilder();
-        String notes=j.optString("notes","");
-        if(!notes.isEmpty())sb.append(notes);
-        String cl=j.optString("changelog","");
-        if(!cl.isEmpty()){if(sb.length()>0)sb.append("\n\n");sb.append(cl);}
-        JSONArray h=j.optJSONArray("history");
-        if(h!=null&&h.length()>0){
-            if(sb.length()>0)sb.append("\n\n");
-            sb.append(Lang.tr("سجل التغييرات")).append(":");
-            for(int i=0;i<h.length();i++){
-                JSONObject e=h.optJSONObject(i);if(e==null)continue;
-                sb.append("\n• ").append(e.optString("versionName",""));
-                String n=e.optString("notes","");
-                if(!n.isEmpty())sb.append(" — ").append(n);
-            }
-        }
-        return sb.toString();
-    }
     public static void check(final Activity a){
         Toast.makeText(a,Lang.tr("جارٍ فحص التحديثات…"),Toast.LENGTH_SHORT).show();
         new Thread(()->{
@@ -72,17 +52,14 @@ public class Updater {
                 final int code=j.optInt("versionCode",0);
                 final String name=j.optString("versionName","");
                 final String url=j.optString("apkUrl","");
-                final String changes=changelogText(j);
                 a.runOnUiThread(()->{
                     if(code<=currentCode(a)){
                         new AlertDialog.Builder(a).setTitle(Lang.tr("تحديث التطبيق"))
-                          .setMessage(Lang.tr("أنت تستخدم أحدث إصدار")+" ("+currentName(a)+")"
-                              +(changes.isEmpty()?"":"\n\n"+changes))
+                          .setMessage(Lang.tr("أنت تستخدم أحدث إصدار")+" ("+currentName(a)+")")
                           .setPositiveButton(Lang.tr("حسنًا"),null).show();
                     }else{
                         new AlertDialog.Builder(a).setTitle(Lang.tr("يتوفر تحديث جديد"))
                           .setMessage(Lang.tr("الإصدار")+" "+name
-                              +(changes.isEmpty()?"":"\n\n"+changes)
                               +"\n\n"+Lang.tr("سيُحفظ نسخ احتياطي تلقائي قبل التثبيت."))
                           .setPositiveButton(Lang.tr("تنزيل وتثبيت"),(d,w)->download(a,url,name))
                           .setNegativeButton(Lang.tr("لاحقًا"),null).show();

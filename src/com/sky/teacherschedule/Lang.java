@@ -23,7 +23,15 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.0.1","Schedule — version 4.0.1"},
+        {"Schedule — إصدار 4.2.0","Schedule — version 4.2.0"},
+        {"ميلادي","Gregorian"},{"هجري","Hijri"},
+        {"👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» لعرض حصصك اليومية","👨‍🏫 You have not chosen your name yet — pick it in \u201cWho am I?\u201d to see your daily lessons"},
+        {"＋ إضافة احتياطي","＋ Add substitute"},{"＋ إضافة حدث","＋ Add event"},
+        {"الحدث: إجازة / اختبار / فعالية","Event: holiday / exam / activity"},
+        {"لا حصص لك اليوم","No lessons for you today"},{"لا حصص مسجلة باسمك لهذا اليوم","No lessons recorded under your name today"},
+        {"اختر اسمك لعرض حصصك اليومية هنا","Choose your name to see your daily lessons here"},
+        {"🙋 أنا مين؟ — اختر اسمك","🙋 Who am I? — choose your name"},
+        {"أقسام التطبيق","App sections"},
         {"📋 تقرير الطالب","📋 Student report"},{"📋 تقرير شامل — ","📋 Full report — "},
         {"تقرير شامل — ","Full report — "},{"الفصل: ","Class: "},{"التاريخ: ","Date: "},
         {"✓× الحضور والغياب (٢٨ أسبوعًا)","✓× Attendance (28 weeks)"},
