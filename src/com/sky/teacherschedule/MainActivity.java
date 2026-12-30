@@ -16,7 +16,7 @@ import android.widget.*;
 import java.util.*;
 import java.io.InputStream;
 
-/** Schedule 3.6.0 — جداول الطلاب / جداول المعلمين / الإشراف */
+/** Schedule 3.7.0 — جداول الطلاب / جداول المعلمين / الإشراف */
 public class MainActivity extends Activity {
     // لوحة الألوان
     boolean dark;
@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
     LinearLayout pageBody;
     // تحديث الإعدادات في مكانها دون إعادة تحميل: مراجع عناصر الواجهة الحالية
     ScrollView curScroll; boolean noPageAnim=false;
-    View rootView,headerView,fabBtn;
+    View rootView,headerView,fabBtn,updateBadge; Button updateBtn;
     final List<LinearLayout> navItems=new ArrayList<>();
     final List<Button[]> soundBtnRows=new ArrayList<>();
     final List<LinearLayout> themeCells=new ArrayList<>();
@@ -360,6 +360,7 @@ public class MainActivity extends Activity {
         if(Store.lockEnabled(this)&&!unlocked)lockScreen();else{unlocked=true;buildShell();}
         if(Build.VERSION.SDK_INT>=33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
         Notifier.scheduleAll(this);
+        Updater.autoCheck(this,()->refreshUpdateBadge());
         ticker.postDelayed(tickRun,30000);
     }
     /** رسم دائري متحرك للحضور */
@@ -415,6 +416,12 @@ public class MainActivity extends Activity {
         (int)(Color.red(c)+(255-Color.red(c))*f),
         (int)(Color.green(c)+(255-Color.green(c))*f),
         (int)(Color.blue(c)+(255-Color.blue(c))*f));}
+    /** تحديث شارة التحديث في مكانها دون إعادة بناء */
+    void refreshUpdateBadge(){
+        boolean avail=Updater.updateAvailable(this);
+        if(updateBadge!=null)updateBadge.setVisibility(avail?View.VISIBLE:View.GONE);
+        if(updateBtn!=null)updateBtn.setText(tr(avail?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق"));
+    }
     void buildShell(){
         Lang.init(this);
         palette();
@@ -486,7 +493,17 @@ public class MainActivity extends Activity {
                 if(!noPageAnim){item.setScaleX(0.9f);item.setScaleY(0.9f);
                 item.animate().scaleX(1f).scaleY(1f).setDuration(220).start();}}
             IconView icon=new IconView(this,kinds[i],sel?Color.WHITE:C_MUTED);
-            item.addView(icon,new LinearLayout.LayoutParams(iconDp(32,38),iconDp(32,38)));
+            if(i==5){
+                FrameLayout wrap=new FrameLayout(this);
+                wrap.addView(icon,new FrameLayout.LayoutParams(iconDp(32,38),iconDp(32,38)));
+                TextView dot=new TextView(this);dot.setText("●");dot.setTextColor(RED);
+                dot.setTextSize(13);dot.setGravity(Gravity.CENTER);
+                dot.setContentDescription(tr("يتوفر تحديث جديد"));
+                FrameLayout.LayoutParams dlp=new FrameLayout.LayoutParams(dp(16),dp(16));
+                dlp.gravity=Gravity.TOP|Gravity.END;wrap.addView(dot,dlp);
+                updateBadge=dot;dot.setVisibility(Updater.updateAvailable(this)?View.VISIBLE:View.GONE);
+                item.addView(wrap,new LinearLayout.LayoutParams(iconDp(38,44),iconDp(32,38)));
+            }else item.addView(icon,new LinearLayout.LayoutParams(iconDp(32,38),iconDp(32,38)));
             item.setContentDescription(tr(labels[i]));
             item.setOnClickListener(v->{haptic(v);tab=idx;buildShell();});
             LinearLayout.LayoutParams nip=new LinearLayout.LayoutParams(0,-2,1);
@@ -1145,8 +1162,9 @@ public class MainActivity extends Activity {
             }
         }
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 3.6.0",15,C_TEXT,true));
-        Button updB=primaryBtn("🔄 تحديث التطبيق",themePrimary());
+        about.addView(tv("Schedule — إصدار 3.7.0",15,C_TEXT,true));
+        Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
+        updateBtn=updB;
         updB.setLayoutParams(fullW(52));
         updB.setOnClickListener(v->{haptic(v);Updater.check(this);});
         about.addView(updB);

@@ -23,7 +23,12 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 3.6.0","Schedule — version 3.6.0"},
+        {"Schedule — إصدار 3.7.0","Schedule — version 3.7.0"},
+        {"🔄 تحديث التطبيق 🔴","🔄 Update app 🔴"},{"سجل التغييرات","Changelog"},
+        {"سيُحفظ نسخ احتياطي تلقائي قبل التثبيت.","An automatic backup will be saved before installing."},
+        {"تم حفظ نسخ احتياطي قبل التحديث","Backup saved before update"},
+        {"تعذر حفظ النسخ الاحتياطي قبل التحديث. هل تتابع التثبيت؟","Could not save the pre-update backup. Continue installing?"},
+        {"متابعة التثبيت","Continue installing"},
         {"🔄 تحديث التطبيق","🔄 Update app"},{"تحديث التطبيق","App update"},
         {"جارٍ فحص التحديثات…","Checking for updates…"},
         {"أنت تستخدم أحدث إصدار","You are using the latest version"},
