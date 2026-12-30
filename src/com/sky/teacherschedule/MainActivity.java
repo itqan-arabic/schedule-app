@@ -1259,7 +1259,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.5.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.6.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -3226,21 +3226,7 @@ public class MainActivity extends Activity {
         stuBarsBox.addView(statBar(tr("✓ حاضر"),present,Math.max(1,students.size()),GREEN));
         stuBarsBox.addView(statBar(tr("× غائب"),absent,Math.max(1,students.size()),RED));
         sum.addView(stuBarsBox);
-        LinearLayout repRow=rowL();
-        Button repT=primaryBtn("📋 تقرير نصي",PURPLE);
-        Button repC=ghostBtn("CSV",TEAL);
-        Button repP=ghostBtn("PDF",ORANGE);
-        Button repI=ghostBtn("صورة",GREEN);
-        repT.setOnClickListener(v->studentReportDialog());
-        repC.setOnClickListener(v->exportStudentCsv());
-        repP.setOnClickListener(v->exportStudentPdf());
-        repI.setOnClickListener(v->exportStudentImage());
-        repRow.addView(repT);repRow.addView(repC);repRow.addView(repP);repRow.addView(repI);
-        sum.addView(repRow);
-        Button sheetB=primaryBtn("🖨 كشف درجات الفصل PDF (صفحة واحدة)",NAVY);
-        sheetB.setLayoutParams(fullW(50));
-        sheetB.setOnClickListener(v->exportGradeSheetPdf());
-        sum.addView(sheetB);
+        sum.addView(reportRow(0));
         body.addView(sum);
         body.addView(repeatedAbsenceBanner(students));
         stuAttStatsBox=col();
@@ -3450,22 +3436,20 @@ public class MainActivity extends Activity {
             }
         }
     }
-    LinearLayout reportRow(){
+    /** أزرار تقرير القسم الحالي فقط: 0 حضور، 1 سلوك/مشاركة/واجب، 2 اختبارات */
+    LinearLayout reportRow(int section){
         LinearLayout repRow=rowL();
-        Button repT=primaryBtn("📋 تقرير نصي",PURPLE);
+        Button repT=primaryBtn(sectionReportTitle(section),PURPLE);
+        repT.setSingleLine(false);repT.setTextSize(13*fontScale);
         Button repC=ghostBtn("CSV",TEAL);
         Button repP=ghostBtn("PDF",ORANGE);
         Button repI=ghostBtn("صورة",GREEN);
-        repT.setOnClickListener(v->studentReportDialog());
-        repC.setOnClickListener(v->exportStudentCsv());
-        repP.setOnClickListener(v->exportStudentPdf());
-        repI.setOnClickListener(v->exportStudentImage());
+        repT.setOnClickListener(v->sectionReportDialog(section));
+        repC.setOnClickListener(v->exportSectionCsv(section));
+        repP.setOnClickListener(v->exportSectionPdf(section));
+        repI.setOnClickListener(v->sectionReportDialog(section));
         repRow.addView(repT);repRow.addView(repC);repRow.addView(repP);repRow.addView(repI);
         LinearLayout wrap=col();wrap.addView(repRow);
-        Button sheet=primaryBtn("🖨 كشف درجات الفصل PDF (صفحة واحدة)",NAVY);
-        sheet.setLayoutParams(fullW(50));
-        sheet.setOnClickListener(v->exportGradeSheetPdf());
-        wrap.addView(sheet);
         return wrap;
     }
     void showWeeklySection(LinearLayout body,List<String> students){
@@ -3495,7 +3479,7 @@ public class MainActivity extends Activity {
         stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);
         stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();showTabInPlace();});
         head.addView(stuUndoBtn);
-        head.addView(reportRow());
+        head.addView(reportRow(1));
         EditText wkSearch=input("🔍 بحث عن طالب");head.addView(wkSearch);
         body.addView(head);
         final List<LinearLayout> wkCards=new ArrayList<>();final List<String> wkNames=new ArrayList<>();
@@ -3565,7 +3549,7 @@ public class MainActivity extends Activity {
         stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);
         stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();showTabInPlace();});
         head.addView(stuUndoBtn);
-        head.addView(reportRow());
+        head.addView(reportRow(2));
         EditText exSearch=input("🔍 بحث عن طالب");head.addView(exSearch);
         body.addView(head);
         final List<LinearLayout> exCards=new ArrayList<>();final List<String> exNames=new ArrayList<>();
@@ -4369,6 +4353,170 @@ void importStudentNamesExcel(Uri uri){
                 Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT,text);
                 startActivity(Intent.createChooser(i,tr("مشاركة تقرير الطلاب")));});
+    }
+
+    // ===== تقارير منفصلة لكل قسم: حضور فقط / سلوك ومشاركة وواجب فقط / اختبارات فقط =====
+    String sectionReportTitle(int section){
+        return section==0?"📋 تقرير الحضور والغياب"
+            :section==1?"📋 تقرير السلوك والمشاركة والواجب"
+            :"📋 تقرير اختبارات الطلاب";
+    }
+    String sectionReportBase(int section){
+        return (section==0?"attendance-report-":section==1?"weekly-report-":"exams-report-")
+            +stuClass+"-"+stuDate;
+    }
+    List<String[]> sectionReportLines(int section){
+        List<String[]> lines=new ArrayList<>();
+        List<String> students=Store.students(this,stuClass);
+        lines.add(new String[]{tr(sectionReportTitle(section))+" — "+stuClass,"2"});
+        String sub=tr("التاريخ: ")+stuDate+"  •  "+tr("عدد الطلاب: ")+students.size();
+        if(section==0)sub+="  •  "+tr("أسبوع الحضور ")+stuAttWeek;
+        if(section==1)sub+="  •  "+tr("أسبوع الدرجات ")+stuWeek;
+        if(!stuSubject.isEmpty())sub+="  •  "+subjectName(stuSubject);
+        lines.add(new String[]{sub,"0"});
+        if(section==0){
+            org.json.JSONObject rec=studentRecord(false);
+            int wp=0,wa=0;
+            for(String n:students){if(recInt(rec,"marks",n,0)==1)wa++;else wp++;}
+            lines.add(new String[]{tr("هذا الأسبوع: ✓ حاضر ")+wp+"  •  "+tr("× غائب ")+wa,"1"});
+            int i=0;
+            for(String n:students){i++;
+                int mark=recInt(rec,"marks",n,0);
+                int[] tot=attendanceTotals(n);int all=tot[0]+tot[1];
+                lines.add(new String[]{i+". "+n+"  |  "+(mark==1?tr("× غائب"):tr("✓ حاضر"))
+                    +"  |  "+tr("✓ حاضر: ")+tot[0]+"  •  "+tr("× غائب: ")+tot[1]
+                    +(all>0?"  •  "+tr("نسبة الحضور: ")
+                        +String.format(Locale.US,"%.1f%%",100.0*tot[0]/all):""),"0"});
+            }
+        }else if(section==1){
+            lines.add(new String[]{tr("درجات هذا الأسبوع من ٥، والمتوسطات عبر الأسابيع المسجلة"),"1"});
+            int i=0;
+            for(String n:students){i++;
+                int[] wk=weeklyScores(n);double[] avg=weeklyAverages(n);
+                String avgTxt="";
+                String[] avgLabels={"متوسط السلوك: ","متوسط المشاركة: ","متوسط الواجب: "};
+                for(int f=0;f<3;f++){
+                    if(f>0)avgTxt+="  •  ";
+                    avgTxt+=tr(avgLabels[f])+(avg[f]<0?"—":String.format(Locale.US,"%.2f",avg[f]))+"/5";
+                }
+                String note=recStr(studentRecord(false),"behaviorNotes",n);
+                lines.add(new String[]{i+". "+n+"  |  "+tr("سلوك ")+wk[0]+"/5"
+                    +"  •  "+tr("مشاركة ")+wk[1]+"/5"+"  •  "+tr("واجب ")+wk[2]+"/5"
+                    +"  |  "+tr("المجموع ")+(wk[0]+wk[1]+wk[2])+"/15","0"});
+                lines.add(new String[]{"      "+avgTxt+(note.isEmpty()?"":"  •  "+tr("ملاحظة السلوك: ")+note),"0"});
+            }
+        }else{
+            lines.add(new String[]{tr("الكويز من 20 والاختبار النهائي من 40 — T1M1: كويز١/كويز٢/نهائي"),"1"});
+            int i=0;
+            for(String n:students){i++;
+                lines.add(new String[]{i+". "+n+"  |  "+examSummaryText(n),"0"});
+                lines.add(new String[]{"      "+tr("متوسط الفصل ")+"1: "+examAvgText(n,1)
+                    +"  •  "+tr("متوسط الفصل ")+"2: "+examAvgText(n,2)
+                    +"  •  "+tr("متوسط السنة ")+examAvgText(n,0),"0"});
+            }
+        }
+        return lines;
+    }
+    String sectionReportText(int section){
+        StringBuilder sb=new StringBuilder();
+        for(String[] l:sectionReportLines(section))sb.append(l[0]).append("\n");
+        return sb.toString();
+    }
+    Bitmap sectionReportBitmap(int section){
+        List<String[]> lines=sectionReportLines(section);
+        int w=1700,lineH=52;
+        int h=110+lines.size()*lineH;
+        Bitmap bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        Canvas cv=new Canvas(bmp);
+        cv.drawColor(Color.WHITE);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        loadFonts();
+        float x=Lang.en?56:w-56;
+        p.setTextAlign(Lang.en?Paint.Align.LEFT:Paint.Align.RIGHT);
+        int y=86;
+        for(String[] l:lines){
+            if(l[1].equals("2")){
+                Paint bg=new Paint();
+                bg.setShader(new LinearGradient(0,0,w,0,NAVY,GREEN,Shader.TileMode.CLAMP));
+                cv.drawRect(0,y-62,w,y+18,bg);
+                p.setColor(Color.WHITE);p.setTextSize(42);p.setTypeface(appFontBold);
+            }else if(l[1].equals("1")){
+                p.setColor(NAVY);p.setTextSize(34);p.setTypeface(appFontBold);
+            }else{
+                p.setColor(Color.rgb(25,35,55));p.setTextSize(30);p.setTypeface(appFont);
+            }
+            String txt=l[0];
+            while(p.measureText(txt)>w-112&&txt.length()>8)txt=txt.substring(0,txt.length()-2);
+            cv.drawText(txt,x,y,p);
+            y+=lineH;
+        }
+        return bmp;
+    }
+    /** معاينة تقرير القسم على الشاشة، والحفظ كصورة في الملفات أو المشاركة عند الطلب فقط */
+    void sectionReportDialog(int section){
+        final String text=sectionReportText(section);
+        imagePreviewDialog(sectionReportTitle(section)+" — "+stuClass,sectionReportBitmap(section),
+            sectionReportBase(section),"مشاركة تقرير الطلاب",text,
+            "📤 مشاركة التقرير كنص",()->{
+                Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT,text);
+                startActivity(Intent.createChooser(i,tr("مشاركة تقرير الطلاب")));});
+    }
+    void exportSectionCsv(int section){
+        StringBuilder sb=new StringBuilder("\uFEFF");
+        List<String> students=Store.students(this,stuClass);
+        if(section==0){
+            sb.append("Class,").append(stuClass).append(",Attendance week,").append(stuAttWeek).append("\n");
+            sb.append("No,Name,This week,Present total,Absent total,Attendance rate\n");
+            org.json.JSONObject rec=studentRecord(false);int i=0;
+            for(String n:students){i++;int[] tot=attendanceTotals(n);int all=tot[0]+tot[1];
+                sb.append(i).append(",\"").append(n.replace("\"","\"\"")).append("\",")
+                  .append(recInt(rec,"marks",n,0)==1?"Absent":"Present").append(",")
+                  .append(tot[0]).append(",").append(tot[1]).append(",")
+                  .append(all>0?String.format(Locale.US,"%.1f%%",100.0*tot[0]/all):"").append("\n");}
+        }else if(section==1){
+            sb.append("Class,").append(stuClass).append(",Weekly grades week,").append(stuWeek).append("\n");
+            sb.append("No,Name,Behavior /5,Participation /5,Homework /5,Total /15,Behavior avg,Participation avg,Homework avg,Behavior note\n");
+            int i=0;
+            for(String n:students){i++;int[] wk=weeklyScores(n);double[] avg=weeklyAverages(n);
+                sb.append(i).append(",\"").append(n.replace("\"","\"\"")).append("\",")
+                  .append(wk[0]).append(",").append(wk[1]).append(",").append(wk[2]).append(",")
+                  .append(wk[0]+wk[1]+wk[2]);
+                for(int f=0;f<3;f++)sb.append(",").append(avg[f]<0?"":String.format(Locale.US,"%.2f",avg[f]));
+                sb.append(",\"").append(recStr(studentRecord(false),"behaviorNotes",n).replace("\"","\"\"")).append("\"\n");}
+        }else{
+            sb.append("Class,").append(stuClass).append("\n");
+            sb.append("No,Name,T1M1 Q1/20,T1M1 Q2/20,T1M1 Final/40,T1M2 Q1/20,T1M2 Q2/20,T1M2 Final/40,T2M1 Q1/20,T2M1 Q2/20,T2M1 Final/40,T2M2 Q1/20,T2M2 Q2/20,T2M2 Final/40,Term 1 avg,Term 2 avg,Year avg\n");
+            int i=0;
+            for(String n:students){i++;
+                sb.append(i).append(",\"").append(n.replace("\"","\"\"")).append("\"");
+                for(int t=1;t<=2;t++)for(int m=1;m<=2;m++){
+                    org.json.JSONObject r=examRecord(t,m,false);
+                    String[] fields={"quiz1","quiz2","final"};
+                    for(String f:fields){double v=examScore(r,n,f);
+                        sb.append(",").append(v<0?"":trimNum(v));}}
+                sb.append(",").append(examAvgText(n,1)).append(",").append(examAvgText(n,2))
+                  .append(",").append(examAvgText(n,0)).append("\n");}
+        }
+        try{shareDownload(sectionReportBase(section)+".csv","text/csv",
+            sb.toString().getBytes("UTF-8"),"مشاركة تقرير الطلاب CSV");}
+        catch(Exception ignored){}
+    }
+    void exportSectionPdf(int section){
+        try{
+            Bitmap bmp=sectionReportBitmap(section);
+            android.graphics.pdf.PdfDocument doc=new android.graphics.pdf.PdfDocument();
+            android.graphics.pdf.PdfDocument.PageInfo info=
+                new android.graphics.pdf.PdfDocument.PageInfo.Builder(bmp.getWidth(),bmp.getHeight(),1).create();
+            android.graphics.pdf.PdfDocument.Page page=doc.startPage(info);
+            page.getCanvas().drawBitmap(bmp,0,0,null);
+            doc.finishPage(page);
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            doc.writeTo(out);doc.close();
+            shareDownload(sectionReportBase(section)+".pdf","application/pdf",
+                out.toByteArray(),"مشاركة تقرير الطلاب PDF");
+        }catch(Exception e){
+            Toast.makeText(this,tr("تعذّر تصدير التقرير"),Toast.LENGTH_LONG).show();}
     }
     void shareDownload(String name,String mime,byte[] data,String chooser){
         try{

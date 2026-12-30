@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.5.0","Schedule — version 4.5.0"},
+        {"Schedule — إصدار 4.6.0","Schedule — version 4.6.0"},
         {"لا يوجد حفظ تلقائي: لا تُحفظ أي نسخة إلا عندما تضغط زر الحفظ بنفسك. بياناتك داخل التطبيق لا تُحذف إلا بتأكيد منك.","No automatic saving: no backup is saved unless you press the save button yourself. Your in-app data is never deleted without your confirmation."},
         {"💾 حفظ نسخة الآن في Downloads/Schedule","💾 Save a backup now to Downloads/Schedule"},
         {"تم حفظ النسخة الاحتياطية في Downloads/Schedule ✅","Backup saved to Downloads/Schedule ✅"},
@@ -611,6 +611,18 @@ public class Lang {
         {"واجب مكتمل ","Homework done "},
         {"اضغط ✓/× للحضور والغياب، و＋/− للمشاركات، وزر الواجب للتبديل: — ثم ✓ مكتمل ثم × غير مكتمل. الحفظ تلقائي.","Tap ✓/× for attendance, ＋/− for participation, and the homework button to cycle: — then ✓ done then × not done. Saving is automatic."},
         {"📋 تقرير نصي","📋 Text report"},
+        {"📋 تقرير الحضور والغياب","📋 Attendance report"},
+        {"📋 تقرير السلوك والمشاركة والواجب","📋 Behavior, participation & homework report"},
+        {"📋 تقرير اختبارات الطلاب","📋 Student exams report"},
+        {"هذا الأسبوع: ✓ حاضر ","This week: ✓ Present "},
+        {"× غائب ","× Absent "},
+        {"✓ حاضر","✓ Present"},
+        {"× غائب","× Absent"},
+        {"درجات هذا الأسبوع من ٥، والمتوسطات عبر الأسابيع المسجلة","This week's scores out of 5, averages across recorded weeks"},
+        {"المجموع ","Total "},
+        {"الكويز من 20 والاختبار النهائي من 40 — T1M1: كويز١/كويز٢/نهائي","Quiz out of 20, final out of 40 — T1M1: Quiz1/Quiz2/Final"},
+        {"متوسط الفصل ","Term average "},
+        {"متوسط السنة ","Year average "},
         {"صورة","Image"},
         {"حاضر","Present"},
         {"غائب","Absent"},
