@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 3.9.0","Schedule — version 3.9.0"},
+        {"Schedule — إصدار 4.0.1","Schedule — version 4.0.1"},
         {"📋 تقرير الطالب","📋 Student report"},{"📋 تقرير شامل — ","📋 Full report — "},
         {"تقرير شامل — ","Full report — "},{"الفصل: ","Class: "},{"التاريخ: ","Date: "},
         {"✓× الحضور والغياب (٢٨ أسبوعًا)","✓× Attendance (28 weeks)"},
