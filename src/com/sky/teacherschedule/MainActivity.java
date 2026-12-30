@@ -1297,7 +1297,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.9.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.10.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -2567,15 +2567,19 @@ public class MainActivity extends Activity {
     /** إحصائيات الحضور والغياب — مكانها تبويب الطلاب (قسم الحضور) فقط، لا الإعدادات */
     LinearLayout attendanceStatsSection(boolean animate){
         LinearLayout wrap=col();
-        wrap.addView(sectionTitle("📊 إحصائيات الحضور والغياب"));
+        wrap.addView(tvRaw(tr("📊 إحصائيات الحضور والغياب")+" — "+termLabel(stuTerm),17,C_TEXT,true));
         int pres=0,abs=0,late=0;
         org.json.JSONArray recs=Store.jsonArray(this,"studentRecords");
         for(int i=0;i<recs.length();i++){org.json.JSONObject o=recs.optJSONObject(i);if(o==null)continue;
+            if(!stuClass.isEmpty()&&!o.optString("class").equals(stuClass))continue;
+            String rd=o.optString("date","");
+            if(Store.parseDate(rd)!=null&&!dateInTerm(rd,stuTerm))continue;
             org.json.JSONObject m=o.optJSONObject("marks");if(m==null)continue;
             java.util.Iterator<String> it=m.keys();
             while(it.hasNext()){if(m.optInt(it.next(),0)==1)abs++;else pres++;}}
         org.json.JSONArray atts=Store.jsonArray(this,"attendance");
         for(int i=0;i<atts.length();i++){org.json.JSONObject o=atts.optJSONObject(i);if(o==null)continue;
+            if(!stuClass.isEmpty()&&!o.optString("class").equals(stuClass))continue;
             org.json.JSONObject m=o.optJSONObject("marks");if(m==null)continue;
             java.util.Iterator<String> it=m.keys();
             while(it.hasNext()){int v=m.optInt(it.next(),0);
@@ -3116,6 +3120,19 @@ public class MainActivity extends Activity {
     String stuClass="", stuDate="", stuSubject="", stuFocus="", stuSearch="";
     boolean stuAbsentOnly=false; int stuSort=0;
     int stuSection=0, stuWeek=0, stuAttWeek=0, stuAttDay=-1, stuTerm=1, stuMidterm=1;
+    boolean stuTermInit=false;
+    /** أسابيع فصل دراسي واحد فقط (ترقيم عام)، لتقارير منفصلة لكل فصل */
+    List<Integer> termWeeks(int term){List<Integer> out=new ArrayList<>();
+        for(Store.WeekInfo w:Store.weeks(this))if(w.term==term)out.add(w.num);return out;}
+    boolean dateInTerm(String date,int term){
+        return date.compareTo(Store.termStart(this,term))>=0&&date.compareTo(Store.termEnd(this,term))<=0;}
+    void clampWeeksToTerm(){
+        List<Integer> tw=termWeeks(stuTerm);if(tw.isEmpty())return;
+        Store.WeekInfo cur=Store.currentWeek(this);
+        int def=(cur!=null&&cur.term==stuTerm)?cur.num:tw.get(0);
+        if(!tw.contains(stuAttWeek))stuAttWeek=def;
+        if(!tw.contains(stuWeek))stuWeek=def;
+        stuDate=Store.weekDayDate(this,stuAttWeek,Math.max(0,stuAttDay));}
     // ===== التقويم السنوي الميلادي: ٢٨ أسبوعًا × (الأحد–الخميس) من بداية العام الدراسي =====
     String shortDate(String iso){ // yyyy-MM-dd -> d/M/yyyy
         Calendar c=Store.parseDate(iso);if(c==null)return iso;
@@ -3138,7 +3155,9 @@ public class MainActivity extends Activity {
         if(Store.parseDate(d)!=null)return Store.weekOfDate(this,d);
         int w=o.optInt("week",1);return Math.max(1,Math.min(Store.totalWeeks(this),w));}
     /** علامات طالب حسب اليوم: مفتاح yyyy-MM-dd -> ٠ حاضر / ١ غائب (الغياب يغلب عند تعدد المواد) */
-    java.util.TreeMap<String,Integer> attendanceByDay(String name){
+    java.util.TreeMap<String,Integer> attendanceByDay(String name){return attendanceByDay(name,0);}
+    /** term: 0 كل السنة، 1/2 فصل دراسي واحد فقط */
+    java.util.TreeMap<String,Integer> attendanceByDay(String name,int term){
         java.util.TreeMap<String,Integer> out=new java.util.TreeMap<>();
         org.json.JSONArray a=Store.jsonArray(this,"studentRecords");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
@@ -3147,13 +3166,15 @@ public class MainActivity extends Activity {
             if(m==null||!m.has(name))continue;
             String d=o.optString("date","");
             if(Store.parseDate(d)==null)d=Store.weekDayDate(this,recordWeek(o),0);
+            if(term!=0&&!dateInTerm(d,term))continue;
             int mark=m.optInt(name,0)==1?1:0;
             Integer old=out.get(d);
             out.put(d,old!=null&&old==1?1:mark);}
         return out;}
-    String absentDatesText(String name){
+    String absentDatesText(String name){return absentDatesText(name,attendanceByDay(name));}
+    String absentDatesText(String name,java.util.TreeMap<String,Integer> byDay){
         StringBuilder sb=new StringBuilder();
-        for(java.util.Map.Entry<String,Integer> e:attendanceByDay(name).entrySet()){
+        for(java.util.Map.Entry<String,Integer> e:byDay.entrySet()){
             if(e.getValue()!=1||Store.isHoliday(this,e.getKey()))continue;
             Calendar c=Store.parseDate(e.getKey());
             int dow=c==null?0:Math.max(0,Math.min(4,c.get(Calendar.DAY_OF_WEEK)-1));
@@ -3167,21 +3188,22 @@ public class MainActivity extends Activity {
     final Map<String,TextView> stuPartTexts=new HashMap<>(), stuBehTexts=new HashMap<>(),
         stuBehNoteTexts=new HashMap<>(), stuGradeTexts=new HashMap<>();
     final List<String[]> stuUndoStack=new ArrayList<>();
+    List<String> stuLastOrder=new ArrayList<>();
     void pushUndo(String label){
-        stuUndoStack.add(new String[]{Store.jsonArray(this,"studentRecords").toString(),
-            Store.jsonArray(this,"grades").toString(),label,
-            Store.jsonArray(this,"weeklyGrades").toString(),
-            Store.jsonArray(this,"examGrades").toString()});
+        stuUndoStack.add(new String[]{Store.rawString(this,"studentRecords"),
+            Store.rawString(this,"grades"),label,
+            Store.rawString(this,"weeklyGrades"),
+            Store.rawString(this,"examGrades")});
         while(stuUndoStack.size()>20)stuUndoStack.remove(0);
         if(stuUndoBtn!=null){stuUndoBtn.setEnabled(true);stuUndoBtn.setAlpha(1f);}
     }
     void undoLastStu(){
         if(stuUndoStack.isEmpty()){Toast.makeText(this,tr("لا إجراء للتراجع عنه"),Toast.LENGTH_SHORT).show();return;}
         String[] u=stuUndoStack.remove(stuUndoStack.size()-1);
-        try{Store.putJsonArray(this,"studentRecords",new org.json.JSONArray(u[0]));
-            Store.putJsonArray(this,"grades",new org.json.JSONArray(u[1]));
-            if(u.length>3)Store.putJsonArray(this,"weeklyGrades",new org.json.JSONArray(u[3]));
-            if(u.length>4)Store.putJsonArray(this,"examGrades",new org.json.JSONArray(u[4]));}catch(Exception ignored){}
+        Store.putRawString(this,"studentRecords",u[0]);
+        Store.putRawString(this,"grades",u[1]);
+        if(u.length>3)Store.putRawString(this,"weeklyGrades",u[3]);
+        if(u.length>4)Store.putRawString(this,"examGrades",u[4]);
         refreshAllStuCards();refreshStudentSummary();applyStuFilterSort();scheduleWidgetUpdate();
         if(stuUndoBtn!=null){stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
             stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);}
@@ -3224,14 +3246,15 @@ public class MainActivity extends Activity {
             Integer.compare(recInt(rec,"participation",b,0),recInt(rec,"participation",a,0)));
         else if(stuSort==4)Collections.sort(order,(a,b)->
             Integer.compare(recInt(rec,"behavior",b,0),recInt(rec,"behavior",a,0)));
-        stuCardsBox.removeAllViews();
+        boolean sameOrder=order.equals(stuLastOrder);
+        if(!sameOrder){stuCardsBox.removeAllViews();stuLastOrder=new ArrayList<>(order);}
         String q=stuSearch.trim().toLowerCase(Locale.ROOT);
         for(String name:order){
             View card=stuCards.get(name); if(card==null)continue;
             boolean show=(q.isEmpty()||name.toLowerCase(Locale.ROOT).contains(q))
                 &&(!stuAbsentOnly||recInt(rec,"marks",name,0)==1);
             card.setVisibility(show?View.VISIBLE:View.GONE);
-            stuCardsBox.addView(card);
+            if(!sameOrder)stuCardsBox.addView(card);
         }
     }
     void bulkStu(String field,int value,boolean presentOnly,String label){
@@ -3286,10 +3309,13 @@ public class MainActivity extends Activity {
         stuBarsBox.addView(statBar(tr("✓ حاضر"),present,Math.max(1,stuStudentsCache.size()),GREEN,false));
         stuBarsBox.addView(statBar(tr("× غائب"),absent,Math.max(1,stuStudentsCache.size()),RED,false));
         if(stuAttStatsBox!=null&&stuAttStatsBox.getParent()!=null){
-            stuAttStatsBox.removeAllViews();
-            stuAttStatsBox.addView(attendanceStatsSection(false));
+            ticker.removeCallbacks(attStatsRun);ticker.postDelayed(attStatsRun,450);
         }
     }
+    final Runnable attStatsRun=()->{
+        if(stuAttStatsBox!=null&&stuAttStatsBox.getParent()!=null){
+            stuAttStatsBox.removeAllViews();
+            stuAttStatsBox.addView(attendanceStatsSection(false));}};
     void styleAttButton(Button att,int mark){att.setText(mark==1?"×":"✓");
         att.setContentDescription(tr(mark==1?"غائب":"حاضر"));
         att.setBackground(round(mark==1?RED:GREEN,14));}
@@ -3474,6 +3500,20 @@ public class MainActivity extends Activity {
             return;
         }
         migrateStudentData(students);
+        if(!stuTermInit){stuTermInit=true;
+            Store.WeekInfo cw=Store.currentWeek(this);
+            if(cw!=null)stuTerm=cw.term;
+            else{Store.WeekInfo nw=Store.nextWeek(this);stuTerm=nw!=null?nw.term:2;}
+            clampWeeksToTerm();}
+        LinearLayout termRow=rowL();
+        for(int t=1;t<=2;t++){final int tt=t;
+            Button tb=stuTerm==t?primaryBtn(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني",TEAL)
+                                 :ghostBtn(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني",TEAL);
+            tb.setSingleLine(false);tb.setTextSize(14*fontScale);
+            tb.setOnClickListener(v->{if(stuTerm!=tt){haptic(v);stuTerm=tt;stuMidterm=1;
+                clampWeeksToTerm();stuUndoStack.clear();stuLastOrder.clear();showTabInPlace();}});
+            termRow.addView(tb);}
+        body.addView(termRow);
         LinearLayout seg=rowL();
         String[] segLabels={"✓× الحضور والغياب","⭐ تقرير انضباط الصف","📝 درجات الاختبارات"};
         int[] segCols={GREEN,PURPLE,BLUE};
@@ -3503,13 +3543,15 @@ public class MainActivity extends Activity {
         LinearLayout awr=rowL();
         awr.addView(tv("أسبوع الحضور والغياب",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         Spinner awSp=newSpinner();
+        final List<Integer> attWeekNums=termWeeks(stuTerm);
         List<String> attWeeks=new ArrayList<>();
-        for(int i=1;i<=Store.totalWeeks(this);i++)attWeeks.add(weekSpinnerLabel(i));
-        awSp.setAdapter(spinnerAdapter(attWeeks));awSp.setSelection(stuAttWeek-1);
+        for(int i:attWeekNums)attWeeks.add(weekSpinnerLabel(i));
+        awSp.setAdapter(spinnerAdapter(attWeeks));
+        awSp.setSelection(Math.max(0,attWeekNums.indexOf(stuAttWeek)));
         awSp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         awSp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
-                if(pos+1!=stuAttWeek){stuAttWeek=pos+1;Store.setAttWeek(MainActivity.this,stuAttWeek);
+                if(pos<attWeekNums.size()&&attWeekNums.get(pos)!=stuAttWeek){stuAttWeek=attWeekNums.get(pos);Store.setAttWeek(MainActivity.this,stuAttWeek);
                     stuDate=Store.weekDayDate(MainActivity.this,stuAttWeek,stuAttDay);
                     stuUndoStack.clear();showTabInPlace();}}
             public void onNothingSelected(android.widget.AdapterView<?> p){}});
@@ -3639,8 +3681,8 @@ public class MainActivity extends Activity {
                 Store.putJsonArray(this,"weeklyGrades",a);return;}}
         a.put(rec);Store.putJsonArray(this,"weeklyGrades",a);
     }
-    int[] weeklyScores(String name){ // behavior, participation, homework (0-5)
-        org.json.JSONObject rec=weeklyRecord(false);
+    int[] weeklyScores(String name){return weeklyScores(weeklyRecord(false),name);}
+    int[] weeklyScores(org.json.JSONObject rec,String name){ // behavior, participation, homework (0-5)
         org.json.JSONObject sc=rec==null?null:rec.optJSONObject("scores");
         org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
         if(st==null)return new int[]{0,0,0};
@@ -3678,6 +3720,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
             if(o==null||!o.optString("class").equals(stuClass))continue;
             int wk=o.optInt("week",0);if(wk<1||wk>Store.totalWeeks(this))continue;
+            if(Store.weekInfo(this,wk).term!=stuTerm)continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             String note=st==null?"":st.optString("note","");
@@ -3882,20 +3925,28 @@ public class MainActivity extends Activity {
         LinearLayout r=rowL();
         r.addView(tv("الأسبوع",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         Spinner wk=newSpinner();
+        final List<Integer> wkNums=termWeeks(stuTerm);
         List<String> weeks=new ArrayList<>();
-        for(int i=1;i<=Store.totalWeeks(this);i++)weeks.add(weekSpinnerLabel(i));
-        wk.setAdapter(spinnerAdapter(weeks));wk.setSelection(stuWeek-1);
+        for(int i:wkNums)weeks.add(weekSpinnerLabel(i));
+        wk.setAdapter(spinnerAdapter(weeks));
+        wk.setSelection(Math.max(0,wkNums.indexOf(stuWeek)));
         wk.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         wk.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
-                if(pos+1!=stuWeek){stuWeek=pos+1;stuUndoStack.clear();showTabInPlace();}}
+                if(pos<wkNums.size()&&wkNums.get(pos)!=stuWeek){stuWeek=wkNums.get(pos);stuUndoStack.clear();showTabInPlace();}}
             public void onNothingSelected(android.widget.AdapterView<?> p){}});
         r.addView(wk);head.addView(r);
         Button all5=ghostBtn("⭐ الكل ٥/٥ هذا الأسبوع",PURPLE);
         all5.setLayoutParams(fullW(48));
         all5.setOnClickListener(v->{haptic(v);pushUndo("درجات أسبوعية");
-            for(String n:students){weeklyPut(n,"behavior",5);weeklyPut(n,"participation",5);weeklyPut(n,"homework",5);}
-            showTabInPlace();});
+            org.json.JSONObject wr=weeklyRecord(true);
+            try{org.json.JSONObject sc=wr.optJSONObject("scores");
+                if(sc==null){sc=new org.json.JSONObject();wr.put("scores",sc);}
+                for(String n:students){org.json.JSONObject st=sc.optJSONObject(n);
+                    if(st==null){st=new org.json.JSONObject();sc.put(n,st);}
+                    st.put("behavior",5);st.put("participation",5);st.put("homework",5);}}
+            catch(Exception ignored){}
+            saveWeekly(wr);showTabInPlace();});
         head.addView(all5);
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
         stuUndoBtn.setLayoutParams(fullW(46));
@@ -3915,13 +3966,14 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence a,int b,int c,int d){}});
         String[] labels={"🧭 السلوك","🙋 المشاركة","📚 الواجب"};
         String[] fields={"behavior","participation","homework"};
+        final org.json.JSONObject wkRec=weeklyRecord(false);
         int idx=0;
         for(String n:students){
             idx++;final String name=n;
             LinearLayout card=card();
             LinearLayout top=rowL();
             top.addView(tvRaw(idx+". "+n,17,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-            int[] sc0=weeklyScores(n);
+            int[] sc0=weeklyScores(wkRec,n);
             TextView total=tvRaw((sc0[0]+sc0[1]+sc0[2])+"/15",16,PURPLE,true);
             top.addView(total);top.addView(studentReportBtn(name));card.addView(top);
             for(int f=0;f<3;f++){
@@ -3929,7 +3981,7 @@ public class MainActivity extends Activity {
                 LinearLayout row=rowL();row.setPadding(dp(4),dp(4),dp(4),0);
                 row.addView(tv(labels[f],13,C_MUTED,true),new LinearLayout.LayoutParams(0,-2,1));
                 Button minus=ghostBtn("−",RED);minus.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(42)));
-                TextView val=tvRaw(weeklyScores(n)[f]+"/5",16,C_TEXT,true);
+                TextView val=tvRaw(sc0[f]+"/5",16,C_TEXT,true);
                 val.setGravity(Gravity.CENTER);val.setLayoutParams(new LinearLayout.LayoutParams(dp(58),-2));
                 Button plus=ghostBtn("＋",GREEN);plus.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(42)));
                 minus.setOnClickListener(v->{pushUndo("درجات أسبوعية");
@@ -3944,13 +3996,18 @@ public class MainActivity extends Activity {
                 card.addView(row);
             }
             final TextView noteTv=tvRaw("",13,ORANGE,false);
+            {org.json.JSONObject nsc=wkRec==null?null:wkRec.optJSONObject("scores");
+             org.json.JSONObject nst=nsc==null?null:nsc.optJSONObject(name);
+             String nv=nst==null?"":nst.optString("note","");
+             noteTv.setText(nv.isEmpty()?"":tr("📝 ملاحظة: ")+nv);
+             noteTv.setVisibility(nv.isEmpty()?View.GONE:View.VISIBLE);}
             noteTv.setPadding(dp(4),dp(6),dp(4),0);
             card.addView(noteTv);
             Button noteBtn=ghostBtn("📝 إضافة ملاحظة عن الطالب",ORANGE);
             noteBtn.setLayoutParams(fullW(46));noteBtn.setSingleLine(false);
             noteBtn.setOnClickListener(v->{haptic(v);weeklyNoteDialog(name,noteTv,noteBtn);});
             card.addView(noteBtn);
-            refreshWeeklyNoteUi(name,noteTv,noteBtn);
+            if(!noteTv.getText().toString().isEmpty())noteBtn.setText(tr("✏ تعديل الملاحظة"));
             wkCards.add(card);wkNames.add(n);
             body.addView(card);
         }
@@ -3958,15 +4015,8 @@ public class MainActivity extends Activity {
     void showExamSection(LinearLayout body,List<String> students){
         LinearLayout head=card();
         head.addView(tv("📝 درجات الكويز والاختبار النهائي",17,C_TEXT,true));
-        head.addView(tv("السنة فصلان دراسيان، وكل فصل ميدتيرمان، وكل ميدتيرم كويزان واختبار نهائي واحد",13,C_MUTED,false));
-        LinearLayout r1=rowL();
-        for(int t=1;t<=2;t++){final int tt=t;
-            Button b=stuTerm==t?primaryBtn(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني",BLUE)
-                                 :ghostBtn(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني",BLUE);
-            b.setSingleLine(false);b.setTextSize(13*fontScale);
-            b.setOnClickListener(v->{if(stuTerm!=tt){stuTerm=tt;stuUndoStack.clear();showTabInPlace();}});
-            r1.addView(b);}
-        head.addView(r1);
+        head.addView(tv("كل فصل دراسي منفصل: ميدتيرمان، وكل ميدتيرم كويزان واختبار نهائي واحد",13,C_MUTED,false));
+        head.addView(tvRaw(termLabel(stuTerm),15,BLUE,true));
         LinearLayout r2=rowL();
         for(int m=1;m<=2;m++){final int mm=m;
             Button b=stuMidterm==m?primaryBtn("ميدتيرم "+m,TEAL):ghostBtn("ميدتيرم "+m,TEAL);
@@ -4030,8 +4080,7 @@ public class MainActivity extends Activity {
     String examCardSummary(String name){
         double mid=midtermAvg(name,stuTerm,stuMidterm);
         return tr("الميدتيرم ")+(mid<0?"—":String.format(Locale.US,"%.1f%%",mid))
-            +tr("  •  متوسط الفصل ")+examAvgText(name,stuTerm)
-            +tr("  •  متوسط السنة ")+examAvgText(name,0);
+            +tr("  •  متوسط الفصل ")+examAvgText(name,stuTerm);
     }
     /** سحب بطاقة الطالب: يمينًا = حاضر ✓، يسارًا = غائب × (اتجاه فيزيائي واضح في RTL وLTR) */
     void attachSwipe(View card,String name,Button att){
@@ -4585,12 +4634,12 @@ void importStudentNamesExcel(Uri uri){
     /** تقرير شامل لطالب واحد: حضور ٢٨ أسبوعًا + أسبوعي من ٥ + كويز/نهائي ومتوسطات */
     List<String[]> studentFullReportLines(String name){
         List<String[]> lines=new ArrayList<>();
-        lines.add(new String[]{tr("تقرير شامل — ")+name,"2"});
+        lines.add(new String[]{tr("تقرير شامل — ")+name+" — "+termLabel(stuTerm),"2"});
         lines.add(new String[]{tr("الفصل: ")+stuClass+"  •  "+tr("التاريخ: ")+shortDate(stuDate)
             +"  •  "+tr("بداية العام الدراسي: ")+shortDate(Store.schoolYearStart(this)),"0"});
         // الحضور والغياب حسب أيام وأسابيع التقويم السنوي الميلادي
-        lines.add(new String[]{tr("✓× الحضور والغياب حسب التقويم السنوي (٢٨ أسبوعًا، الأحد–الخميس)"),"1"});
-        java.util.TreeMap<String,Integer> byDay=attendanceByDay(name);
+        lines.add(new String[]{tr("✓× الحضور والغياب — ")+termLabel(stuTerm),"1"});
+        java.util.TreeMap<String,Integer> byDay=attendanceByDay(name,stuTerm);
         int present=0,absent=0;
         for(java.util.Map.Entry<String,Integer> e:byDay.entrySet()){
             if(Store.isHoliday(this,e.getKey()))continue;
@@ -4598,9 +4647,9 @@ void importStudentNamesExcel(Uri uri){
         int recorded=present+absent;
         lines.add(new String[]{tr("✓ حاضر: ")+present+"  •  "+tr("× غائب: ")+absent
             +(recorded>0?"  •  "+tr("نسبة الحضور: ")+String.format(Locale.US,"%.1f%%",100.0*present/recorded):""),"0"});
-        String absDates=absentDatesText(name);
-        if(!absDates.isEmpty())addReportNote(lines,tr("أيام الغياب في السنة: "),absDates);
-        for(int wk=1;wk<=Store.totalWeeks(this);wk++){
+        String absDates=absentDatesText(name,byDay);
+        if(!absDates.isEmpty())addReportNote(lines,tr("أيام الغياب في الفصل: "),absDates);
+        for(int wk:termWeeks(stuTerm)){
             StringBuilder sb=new StringBuilder();boolean any=false;
             for(int d=0;d<5;d++){
                 String date=Store.weekDayDate(this,wk,d);
@@ -4613,12 +4662,13 @@ void importStudentNamesExcel(Uri uri){
         }
         if(recorded==0)lines.add(new String[]{tr("لا حضور مسجل بعد"),"0"});
         // السلوك والمشاركة والواجب أسبوعيًا من ٥
-        lines.add(new String[]{tr("⭐ تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥ — ٢٨ أسبوعًا بالتقويم الميلادي)"),"1"});
+        lines.add(new String[]{tr("⭐ تقرير انضباط الصف — ")+termLabel(stuTerm),"1"});
         int tw=Store.totalWeeks(this);int[][] wkScores=new int[tw+1][];boolean[] wkHas=new boolean[tw+1];
         org.json.JSONArray wg=Store.jsonArray(this,"weeklyGrades");
         for(int i=0;i<wg.length();i++){org.json.JSONObject o=wg.optJSONObject(i);
             if(o==null||!o.optString("class").equals(stuClass))continue;
             int wk=o.optInt("week",0);if(wk<1||wk>Store.totalWeeks(this))continue;
+            if(Store.weekInfo(this,wk).term!=stuTerm)continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             if(st==null)continue;
@@ -4648,8 +4698,8 @@ void importStudentNamesExcel(Uri uri){
         if(!note.isEmpty())addReportNote(lines,"      "+tr("ملاحظة السلوك: "),note);
         // الكويز والاختبار النهائي
         lines.add(new String[]{tr("📝 درجات الكويز والاختبار النهائي"),"1"});
-        for(int t=1;t<=2;t++){
-            lines.add(new String[]{tr(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني")
+        for(int t=stuTerm;t<=stuTerm;t++){
+            lines.add(new String[]{termLabel(t)
                 +" — "+tr("متوسط الفصل ")+examAvgText(name,t),"1"});
             for(int m=1;m<=2;m++){
                 org.json.JSONObject r=examRecord(t,m,false);
@@ -4662,7 +4712,6 @@ void importStudentNamesExcel(Uri uri){
                     +tr("متوسط الميدتيرم ")+(mid<0?"—":String.format(Locale.US,"%.1f%%",mid)),"0"});
             }
         }
-        lines.add(new String[]{tr("متوسط السنة ")+examAvgText(name,0),"1"});
         return lines;
     }
     String studentFullReportText(String name){
@@ -4699,8 +4748,11 @@ void importStudentNamesExcel(Uri uri){
         return bmp;
     }
     void studentFullReportDialog(String name){
-        imagePreviewDialog("📋 تقرير شامل — "+name,studentFullReportBitmap(name),
-            "student-report-"+stuClass+"-"+name,"مشاركة تقرير الطالب",studentFullReportText(name),null,null);
+        List<String[]> lines=studentFullReportLines(name);
+        StringBuilder sb=new StringBuilder();
+        for(String[] l:lines)sb.append(l[0]).append("\n");
+        imagePreviewDialog("📋 تقرير شامل — "+name+" — "+termLabel(stuTerm),reportBitmap(lines,1500),
+            "student-report-term"+stuTerm+"-"+stuClass+"-"+name,"مشاركة تقرير الطالب",sb.toString(),null,null);
     }
 
     /** عدد مرات غياب طالب في أسبوع حضور محدد (عبر كل المواد المسجلة ذلك الأسبوع) */
@@ -4730,8 +4782,19 @@ void importStudentNamesExcel(Uri uri){
     LinearLayout repeatedAbsenceBanner(List<String> students){
         LinearLayout wrap=col();
         int week=stuAttWeek<1?Store.attWeek(this):stuAttWeek;
+        Map<String,java.util.Set<String>> absDays=new HashMap<>();
+        org.json.JSONArray ra=Store.jsonArray(this,"studentRecords");
+        for(int i=0;i<ra.length();i++){org.json.JSONObject o=ra.optJSONObject(i);if(o==null)continue;
+            if(!o.optString("class").equals(stuClass)||recordWeek(o)!=week)continue;
+            org.json.JSONObject m=o.optJSONObject("marks");if(m==null)continue;
+            String d=o.optString("date","");
+            String dk=Store.parseDate(d)!=null?d:"w"+week+"-"+o.optLong("id");
+            java.util.Iterator<String> it=m.keys();
+            while(it.hasNext()){String nm=it.next();
+                if(m.optInt(nm,0)==1)absDays.computeIfAbsent(nm,k->new java.util.HashSet<>()).add(dk);}}
         List<String> names=new ArrayList<>();
-        for(String n:students){int c=absenceCountInWeek(stuClass,n,week);
+        for(String n:students){java.util.Set<String> ds=absDays.get(n);
+            int c=ds==null?0:ds.size();
             if(c>=3)names.add(n+" ("+c+")");}
         if(names.isEmpty())return wrap;
         LinearLayout c=card();
@@ -4794,12 +4857,12 @@ void importStudentNamesExcel(Uri uri){
     }
     String sectionReportBase(int section){
         return (section==0?"attendance-report-":section==1?"class-discipline-report-":"exams-report-")
-            +stuClass+"-"+stuDate;
+            +"term"+stuTerm+"-"+stuClass+"-"+stuDate;
     }
     List<String[]> sectionReportLines(int section){
         List<String[]> lines=new ArrayList<>();
         List<String> students=Store.students(this,stuClass);
-        lines.add(new String[]{tr(sectionReportTitle(section))+" — "+stuClass,"2"});
+        lines.add(new String[]{tr(sectionReportTitle(section))+" — "+termLabel(stuTerm)+" — "+stuClass,"2"});
         String sub=tr("التاريخ: ")+shortDate(stuDate)+"  •  "+tr("عدد الطلاب: ")+students.size()
             +"  •  "+tr("بداية العام الدراسي: ")+shortDate(Store.schoolYearStart(this));
         if(section==0)sub+="  •  "+weekRangeText(stuAttWeek);
@@ -4814,7 +4877,7 @@ void importStudentNamesExcel(Uri uri){
             lines.add(new String[]{dh.toString(),"1"});
             int i=0;
             for(String n:students){i++;
-                java.util.TreeMap<String,Integer> byDay=attendanceByDay(n);
+                java.util.TreeMap<String,Integer> byDay=attendanceByDay(n,stuTerm);
                 StringBuilder days=new StringBuilder();
                 for(int d=0;d<5;d++){
                     String date=Store.weekDayDate(this,stuAttWeek,d);
@@ -4822,18 +4885,18 @@ void importStudentNamesExcel(Uri uri){
                     if(d>0)days.append("  |  ");
                     days.append(Lang.day(d)).append(" ").append(shortDate(date)).append(": ")
                         .append(!Store.holidayNameOn(this,date).isEmpty()?"🏖 "+tr("إجازة"):mk==null?"—":mk==1?tr("× غائب"):tr("✓ حاضر"));}
-                int[] tot=attendanceTotals(n);int all=tot[0]+tot[1];
+                int[] tot=attendanceTotals(byDay);int all=tot[0]+tot[1];
                 lines.add(new String[]{i+". "+n+"  |  "+days,"0"});
-                lines.add(new String[]{"      "+tr("إجمالي السنة: ✓ حاضر: ")+tot[0]
+                lines.add(new String[]{"      "+tr("إجمالي الفصل: ✓ حاضر: ")+tot[0]
                     +"  •  "+tr("× غائب: ")+tot[1]
                     +(all>0?"  •  "+tr("نسبة الحضور: ")
                         +String.format(Locale.US,"%.1f%%",100.0*tot[0]/all):""),"0"});
-                String abs=absentDatesText(n);
-                if(!abs.isEmpty())addReportNote(lines,"      "+tr("أيام الغياب في السنة: "),abs);
+                String abs=absentDatesText(n,byDay);
+                if(!abs.isEmpty())addReportNote(lines,"      "+tr("أيام الغياب في الفصل: "),abs);
             }
         }else if(section==1){
             lines.add(new String[]{weekRangeText(stuWeek),"1"});
-            lines.add(new String[]{tr("درجات هذا الأسبوع من ٥ (السلوك والمشاركة والواجب)، والمتوسطات عبر أسابيع العام الدراسي المسجلة"),"1"});
+            lines.add(new String[]{tr("درجات هذا الأسبوع من ٥ (السلوك والمشاركة والواجب)، والمتوسطات عبر أسابيع هذا الفصل المسجلة"),"1"});
             int i=0;
             for(String n:students){i++;
                 int[] wk=weeklyScores(n);double[] avg=weeklyAverages(n);
@@ -4854,13 +4917,18 @@ void importStudentNamesExcel(Uri uri){
                     addReportNote(lines,"      "+tr("ملاحظة السلوك: "),legacy);
             }
         }else{
-            lines.add(new String[]{tr("الكويز من 20 والاختبار النهائي من 40 — T1M1: كويز١/كويز٢/نهائي"),"1"});
+            lines.add(new String[]{tr("الكويز من 20 والاختبار النهائي من 40")+" — "+termLabel(stuTerm),"1"});
             int i=0;
             for(String n:students){i++;
-                lines.add(new String[]{i+". "+n+"  |  "+examSummaryText(n),"0"});
-                lines.add(new String[]{"      "+tr("متوسط الفصل ")+"1: "+examAvgText(n,1)
-                    +"  •  "+tr("متوسط الفصل ")+"2: "+examAvgText(n,2)
-                    +"  •  "+tr("متوسط السنة ")+examAvgText(n,0),"0"});
+                StringBuilder es=new StringBuilder();
+                for(int m=1;m<=2;m++){org.json.JSONObject r=examRecord(stuTerm,m,false);
+                    double q1=examScore(r,n,"quiz1"),q2=examScore(r,n,"quiz2"),f=examScore(r,n,"final");
+                    if(es.length()>0)es.append("  |  ");
+                    es.append(tr("ميدتيرم ")).append(m).append(": ")
+                      .append(q1<0?"-":trimNum(q1)).append("/").append(q2<0?"-":trimNum(q2))
+                      .append("/").append(f<0?"-":trimNum(f));}
+                lines.add(new String[]{i+". "+n+"  |  "+es,"0"});
+                lines.add(new String[]{"      "+tr("متوسط الفصل ")+examAvgText(n,stuTerm),"0"});
             }
         }
         return lines;
@@ -4870,9 +4938,9 @@ void importStudentNamesExcel(Uri uri){
         for(String[] l:sectionReportLines(section))sb.append(l[0]).append("\n");
         return sb.toString();
     }
-    Bitmap sectionReportBitmap(int section){
-        List<String[]> lines=sectionReportLines(section);
-        int w=1700,lineH=52;
+    Bitmap sectionReportBitmap(int section){return reportBitmap(sectionReportLines(section),1700);}
+    Bitmap reportBitmap(List<String[]> lines,int w){
+        int lineH=52;
         int h=110+lines.size()*lineH;
         Bitmap bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         Canvas cv=new Canvas(bmp);
@@ -4894,7 +4962,9 @@ void importStudentNamesExcel(Uri uri){
                 p.setColor(Color.rgb(25,35,55));p.setTextSize(30);p.setTypeface(appFont);
             }
             String txt=l[0];
-            while(p.measureText(txt)>w-112&&txt.length()>8)txt=txt.substring(0,txt.length()-2);
+            float tw2=p.measureText(txt);
+            if(tw2>w-112&&txt.length()>8)
+                txt=txt.substring(0,Math.max(8,(int)(txt.length()*(w-112)/tw2)-1));
             cv.drawText(txt,x,y,p);
             y+=lineH;
         }
@@ -4902,8 +4972,11 @@ void importStudentNamesExcel(Uri uri){
     }
     /** معاينة تقرير القسم على الشاشة، والحفظ كصورة في الملفات أو المشاركة عند الطلب فقط */
     void sectionReportDialog(int section){
-        final String text=sectionReportText(section);
-        imagePreviewDialog(sectionReportTitle(section)+" — "+stuClass,sectionReportBitmap(section),
+        List<String[]> lines=sectionReportLines(section);
+        StringBuilder tsb=new StringBuilder();
+        for(String[] l:lines)tsb.append(l[0]).append("\n");
+        final String text=tsb.toString();
+        imagePreviewDialog(sectionReportTitle(section)+" — "+termLabel(stuTerm)+" — "+stuClass,reportBitmap(lines,1700),
             sectionReportBase(section),"مشاركة تقرير الطلاب",text,
             "📤 مشاركة التقرير كنص",()->{
                 Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
@@ -4916,18 +4989,20 @@ void importStudentNamesExcel(Uri uri){
         if(section==0){
             sb.append("Class,").append(stuClass).append(",School year start,")
               .append(Store.schoolYearStart(this)).append("\n");
+            sb.append("Term,").append(stuTerm).append("\n");
             sb.append("No,Name,Present total,Absent total,Attendance rate,Absent dates");
-            for(int w=1;w<=Store.totalWeeks(this);w++)for(int d=0;d<5;d++)
-                sb.append(",W").append(w).append(" ").append(Store.weekDayDate(this,w,d));
+            for(int w:termWeeks(stuTerm))for(int d=0;d<5;d++)
+                sb.append(",W").append(Store.weekInfo(this,w).termWeek).append(" ").append(Store.weekDayDate(this,w,d));
             sb.append("\n");
             int i=0;
-            for(String n:students){i++;int[] tot=attendanceTotals(n);int all=tot[0]+tot[1];
-                java.util.TreeMap<String,Integer> byDay=attendanceByDay(n);
+            for(String n:students){i++;
+                java.util.TreeMap<String,Integer> byDay=attendanceByDay(n,stuTerm);
+                int[] tot=attendanceTotals(byDay);int all=tot[0]+tot[1];
                 sb.append(i).append(",\"").append(n.replace("\"","\"\"")).append("\",")
                   .append(tot[0]).append(",").append(tot[1]).append(",")
                   .append(all>0?String.format(Locale.US,"%.1f%%",100.0*tot[0]/all):"")
-                  .append(",\"").append(absentDatesText(n).replace("\"","\"\"")).append("\"");
-                for(int w=1;w<=Store.totalWeeks(this);w++)for(int d=0;d<5;d++){
+                  .append(",\"").append(absentDatesText(n,byDay).replace("\"","\"\"")).append("\"");
+                for(int w:termWeeks(stuTerm))for(int d=0;d<5;d++){
                     Integer mk=byDay.get(Store.weekDayDate(this,w,d));
                     sb.append(",").append(!Store.holidayNameOn(this,Store.weekDayDate(this,w,d)).isEmpty()?"Holiday":mk==null?"":mk==1?"Absent":"Present");}
                 sb.append("\n");}
@@ -4946,18 +5021,17 @@ void importStudentNamesExcel(Uri uri){
                 String csvNote=weeklyNote(n).isEmpty()?recStr(studentRecord(false),"behaviorNotes",n):weeklyNote(n);
                 sb.append(",\"").append(csvNote.replace("\"","\"\"")).append("\"\n");}
         }else{
-            sb.append("Class,").append(stuClass).append("\n");
-            sb.append("No,Name,T1M1 Q1/20,T1M1 Q2/20,T1M1 Final/40,T1M2 Q1/20,T1M2 Q2/20,T1M2 Final/40,T2M1 Q1/20,T2M1 Q2/20,T2M1 Final/40,T2M2 Q1/20,T2M2 Q2/20,T2M2 Final/40,Term 1 avg,Term 2 avg,Year avg\n");
+            sb.append("Class,").append(stuClass).append(",Term,").append(stuTerm).append("\n");
+            sb.append("No,Name,M1 Q1/20,M1 Q2/20,M1 Final/40,M2 Q1/20,M2 Q2/20,M2 Final/40,Term avg\n");
             int i=0;
             for(String n:students){i++;
                 sb.append(i).append(",\"").append(n.replace("\"","\"\"")).append("\"");
-                for(int t=1;t<=2;t++)for(int m=1;m<=2;m++){
-                    org.json.JSONObject r=examRecord(t,m,false);
+                for(int m=1;m<=2;m++){
+                    org.json.JSONObject r=examRecord(stuTerm,m,false);
                     String[] fields={"quiz1","quiz2","final"};
                     for(String f:fields){double v=examScore(r,n,f);
                         sb.append(",").append(v<0?"":trimNum(v));}}
-                sb.append(",").append(examAvgText(n,1)).append(",").append(examAvgText(n,2))
-                  .append(",").append(examAvgText(n,0)).append("\n");}
+                sb.append(",").append(examAvgText(n,stuTerm)).append("\n");}
         }
         try{shareDownload(sectionReportBase(section)+".csv","text/csv",
             sb.toString().getBytes("UTF-8"),"مشاركة تقرير الطلاب CSV");}
@@ -5002,12 +5076,15 @@ void importStudentNamesExcel(Uri uri){
     }
 
     /** متوسطات أسبوعية عبر الأسابيع المسجلة: [سلوك، مشاركة، واجب] أو -1 */
-    double[] weeklyAverages(String name){
+    double[] weeklyAverages(String name){return weeklyAverages(name,stuTerm);}
+    double[] weeklyAverages(String name,int term){
         double[] sum=new double[3];int[] cnt=new int[3];
         String[] fields={"behavior","participation","homework"};
         org.json.JSONArray a=Store.jsonArray(this,"weeklyGrades");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
             if(!o.optString("class").equals(stuClass))continue;
+            int ow=o.optInt("week",0);
+            if(term!=0&&(ow<1||ow>Store.totalWeeks(this)||Store.weekInfo(this,ow).term!=term))continue;
             org.json.JSONObject sc=o.optJSONObject("scores");
             org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
             if(st==null)continue;
@@ -5017,9 +5094,10 @@ void importStudentNamesExcel(Uri uri){
         return out;
     }
     /** حضور طالب عبر كل الأسابيع: [حاضر، غائب] */
-    int[] attendanceTotals(String name){
+    int[] attendanceTotals(String name){return attendanceTotals(attendanceByDay(name,stuTerm));}
+    int[] attendanceTotals(java.util.TreeMap<String,Integer> byDay){
         int pres=0,abs=0;
-        for(java.util.Map.Entry<String,Integer> e:attendanceByDay(name).entrySet()){
+        for(java.util.Map.Entry<String,Integer> e:byDay.entrySet()){
             if(Store.isHoliday(this,e.getKey()))continue;
             if(e.getValue()==1)abs++;else pres++;}
         return new int[]{pres,abs};
@@ -5064,15 +5142,15 @@ void importStudentNamesExcel(Uri uri){
             p.setColor(NAVY);p.setTypeface(appFontBold);p.setTextSize(42);
             p.setTextAlign(Lang.en?Paint.Align.LEFT:Paint.Align.RIGHT);
             float tx=Lang.en?46:W-46;
-            cv.drawText(tr("كشف درجات الفصل ")+stuClass,tx,62,p);
+            cv.drawText(tr("كشف درجات الفصل ")+stuClass+" — "+termLabel(stuTerm),tx,62,p);
             p.setTextSize(26);p.setTypeface(appFont);p.setColor(Color.rgb(70,80,100));
             String sub=stuDate+(stuSubject.isEmpty()?"":"  •  "+subjectName(stuSubject))
                 +"  •  "+tr("عدد الطلاب: ")+students.size();
             cv.drawText(sub,tx,104,p);
             // الأعمدة: م، الاسم، حضور، سلوك، مشاركة، واجب، 4 ميدتيرم (ك1 ك2 نهائي)، متوسط السنة
             String[] heads={tr("م"),tr("الاسم"),tr("الحضور"),tr("سلوك /5"),tr("مشاركة /5"),tr("واجب /5"),
-                "T1M1","T1M2","T2M1","T2M2",tr("متوسط السنة")};
-            float[] widths={52,330,150,110,120,110,190,190,190,190,132};
+                "M1","M2",tr("متوسط الفصل")};
+            float[] widths={52,330,150,110,120,110,220,220,150};
             float tableW=0;for(float w:widths)tableW+=w;
             float scale=(W-72)/tableW;
             for(int i=0;i<widths.length;i++)widths[i]*=scale;
@@ -5092,7 +5170,7 @@ void importStudentNamesExcel(Uri uri){
             for(int i=0;i<cols;i++)
                 cv.drawText(heads[i],colX[i]+widths[i]/2,top+rowH*0.72f,p);
             p.setTextSize(font*0.8f);p.setColor(Color.rgb(190,215,255));
-            for(int i=6;i<10;i++)
+            for(int i=6;i<8;i++)
                 cv.drawText(tr("ك1/ك2/نهائي"),colX[i]+widths[i]/2,top+rowH*0.72f+font*0.85f,p);
             float y=top+rowH;
             for(int r=0;r<students.size();r++){
@@ -5107,12 +5185,12 @@ void importStudentNamesExcel(Uri uri){
                 cells[0]=""+(r+1);cells[1]=name;cells[2]=attTxt;
                 for(int f=0;f<3;f++)cells[3+f]=wk[f]<0?"—":String.format(Locale.US,"%.1f",wk[f]);
                 int ci=6;
-                for(int t=1;t<=2;t++)for(int m=1;m<=2;m++){
-                    org.json.JSONObject rec=examRecord(t,m,false);
+                for(int m=1;m<=2;m++){
+                    org.json.JSONObject rec=examRecord(stuTerm,m,false);
                     double q1=examScore(rec,name,"quiz1"),q2=examScore(rec,name,"quiz2"),fn=examScore(rec,name,"final");
                     cells[ci++]=(q1<0?"-":trimNum(q1))+"/"+(q2<0?"-":trimNum(q2))+"/"+(fn<0?"-":trimNum(fn));
                 }
-                cells[10]=examAvgText(name,0);
+                cells[8]=examAvgText(name,stuTerm);
                 p.setColor(Color.rgb(20,30,50));p.setTypeface(appFont);p.setTextSize(font);
                 for(int i=0;i<cols;i++){
                     if(i==1){p.setTextAlign(Lang.en?Paint.Align.LEFT:Paint.Align.RIGHT);

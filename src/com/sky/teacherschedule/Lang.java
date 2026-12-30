@@ -23,7 +23,14 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.9.0","Schedule — version 4.9.0"},
+        {"Schedule — إصدار 4.10.0","Schedule — version 4.10.0"},
+        {"إجمالي الفصل: ✓ حاضر: ","Term total: ✓ Present: "},
+        {"أيام الغياب في الفصل: ","Absent days this term: "},
+        {"✓× الحضور والغياب — ","✓× Attendance — "},
+        {"⭐ تقرير انضباط الصف — ","⭐ Class Discipline Report — "},
+        {"درجات هذا الأسبوع من ٥ (السلوك والمشاركة والواجب)، والمتوسطات عبر أسابيع هذا الفصل المسجلة","This week's scores out of 5 (behavior, participation, homework); averages across this term's recorded weeks"},
+        {"كل فصل دراسي منفصل: ميدتيرمان، وكل ميدتيرم كويزان واختبار نهائي واحد","Each term is separate: two midterms, each with two quizzes and one final exam"},
+        {"متوسط الفصل","Term average"},
         {"⚠️ حدّد أسابيع الدراسة أولًا","⚠️ Set the study weeks first"},
         {"لا يمكن دخول قائمة الطلاب قبل تحديد أسابيع الدراسة: حدّد في الإعدادات الأسبوع الأول والأخير في الفصل الدراسي الأول، والأسبوع الأول والأخير في الفصل الدراسي الثاني، وأيام العطل والإجازات. سيحسب التطبيق عدد أسابيع الدراسة من بداية الدراسة إلى نهايتها (دون أسابيع الإجازة الكاملة) ويخبرك نحن في الأسبوع رقم كم.","The Students list is locked until you set the study weeks: in Settings, set the first and last week of Term 1, the first and last week of Term 2, and the holidays. The app will count the study weeks from the start to the end of school (excluding full holiday weeks) and tell you which week we are in."},
         {"⚙️ الذهاب إلى الإعدادات لتحديد الأسابيع","⚙️ Go to Settings to set the weeks"},

@@ -265,6 +265,7 @@ public class Store {
                 if(s.has("holidays"))ed.putString("holidays",s.optJSONArray("holidays")==null?"[]":s.optJSONArray("holidays").toString());
             }
             ed.apply();
+            jsonRawCache.clear();jsonArrCache.clear();jsonObjCache.clear();calCacheKey=null;
             return entries.length();
         }catch(Exception e){return -1;}
     }
@@ -274,14 +275,39 @@ public class Store {
         public int start=375,end=420;
     }
     // ===== بيانات الدفعة الثانية: طلاب/حضور/درجات/فعاليات (JSON في التفضيلات) =====
+    // تخزين مؤقت للJSON: يمنع إعادة تحليل كل السجلات مع كل ضغطة/بحث/تقرير في تبويب الطلاب (تهنيج)
+    static final Map<String,String> jsonRawCache=new HashMap<>();
+    static final Map<String,JSONArray> jsonArrCache=new HashMap<>();
+    static final Map<String,JSONObject> jsonObjCache=new HashMap<>();
+    public static String rawString(Context c,String key){
+        String v=prefs(c).getString(key,"[]");return v==null?"[]":v;}
+    public static void putRawString(Context c,String key,String v){
+        prefs(c).edit().putString(key,v).apply();
+        jsonRawCache.remove(key);jsonArrCache.remove(key);jsonObjCache.remove(key);}
     public static JSONArray jsonArray(Context c,String key){
-        try{return new JSONArray(prefs(c).getString(key,"[]"));}catch(Exception e){return new JSONArray();}
+        String raw=rawString(c,key);
+        JSONArray hit=jsonArrCache.get(key);
+        if(hit!=null&&raw.equals(jsonRawCache.get(key)))return hit;
+        try{JSONArray a=new JSONArray(raw);
+            jsonRawCache.put(key,raw);jsonArrCache.put(key,a);return a;}
+        catch(Exception e){return new JSONArray();}
     }
-    public static void putJsonArray(Context c,String key,JSONArray a){prefs(c).edit().putString(key,a.toString()).apply();}
+    public static void putJsonArray(Context c,String key,JSONArray a){
+        String raw=a.toString();
+        prefs(c).edit().putString(key,raw).apply();
+        jsonRawCache.put(key,raw);jsonArrCache.put(key,a);}
     public static JSONObject jsonObject(Context c,String key){
-        try{return new JSONObject(prefs(c).getString(key,"{}"));}catch(Exception e){return new JSONObject();}
+        String raw=prefs(c).getString(key,"{}");if(raw==null)raw="{}";
+        JSONObject hit=jsonObjCache.get(key);
+        if(hit!=null&&raw.equals(jsonRawCache.get(key)))return hit;
+        try{JSONObject o=new JSONObject(raw);
+            jsonRawCache.put(key,raw);jsonObjCache.put(key,o);return o;}
+        catch(Exception e){return new JSONObject();}
     }
-    public static void putJsonObject(Context c,String key,JSONObject o){prefs(c).edit().putString(key,o.toString()).apply();}
+    public static void putJsonObject(Context c,String key,JSONObject o){
+        String raw=o.toString();
+        prefs(c).edit().putString(key,raw).apply();
+        jsonRawCache.put(key,raw);jsonObjCache.put(key,o);}
     public static List<String> students(Context c,String cls){
         List<String> out=new ArrayList<>();
         JSONArray a=jsonObject(c,"students").optJSONArray(cls);
