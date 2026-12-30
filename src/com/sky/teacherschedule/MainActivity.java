@@ -1110,7 +1110,7 @@ public class MainActivity extends Activity {
             r.addView(b);
         }
         wrap.addView(r);
-        wrap.addView(tv("اضغط أي صوت لسماعه واختياره لتنبيهات الإشراف والحصص.",12,C_MUTED,false));
+        wrap.addView(tv("اضغط أي صوت لسماعه واختياره لتنبيهات الإشراف والفعاليات.",12,C_MUTED,false));
         return wrap;
     }
     /** تفعيل اسم مستعار واحد لأيقونة المشغّل وتعطيل الباقي */
@@ -1126,33 +1126,30 @@ public class MainActivity extends Activity {
     }
     void showMore(){
         LinearLayout body=bodyOf(page());
-        // «...» للإعدادات والإحصائيات فقط — بقية الأقسام في تبويباتها الخاصة
-        body.addView(sectionTitle("📊 الإحصائيات"));
-        body.addView(statsSection());
+        // «...» للإعدادات فقط — لا إحصائيات هنا (إحصائيات الحضور في تبويب الطلاب)
         body.addView(settingsExtraCard());
         body.addView(sectionTitle("الإعدادات"));
         body.addView(myTeacherCard());
         LinearLayout setCard=card();
-        LinearLayout leadRow=rowL();
-        leadRow.addView(tv("التنبيه قبل الحصة",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-        Spinner leadSp=newSpinner();
-        String[] opts={"عند البداية","قبل 5 دقائق","قبل 10 دقائق","قبل 15 دقيقة","قبل 30 دقيقة"};int[] vals={0,5,10,15,30};
-        leadSp.setAdapter(spinnerAdapter(Lang.trAll(opts)));
-        for(int i=0;i<vals.length;i++) if(vals[i]==Store.lead(this)) leadSp.setSelection(i);
-        leadSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(AdapterView<?>p,View v,int pos,long id){
-                if(vals[pos]!=Store.lead(MainActivity.this)){Store.setLead(MainActivity.this,vals[pos]);scheduleAllAsync();
-                    Toast.makeText(MainActivity.this,tr("تم ضبط التنبيه: "+opts[pos]),Toast.LENGTH_SHORT).show();}}
-            public void onNothingSelected(AdapterView<?>p){}});
-        LinearLayout.LayoutParams leadP=new LinearLayout.LayoutParams(0,-2,1.2f);
-        leadP.setMargins(dp(6),dp(7),dp(6),dp(7));leadSp.setLayoutParams(leadP);
-        leadRow.addView(leadSp);setCard.addView(leadRow);
         LinearLayout laRow=rowL();
-        laRow.addView(tv("🔔 تنبيه قبل الحصة مفعّل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout laTexts=col();
+        laTexts.addView(tv("🔔 تنبيه هادئ قبل الحصة بـ5 دقائق",15,C_TEXT,true));
+        laTexts.addView(tv("رنين خفيف قبل حصتك بخمس دقائق، بلا اهتزاز.",12,C_MUTED,false));
+        laRow.addView(laTexts,new LinearLayout.LayoutParams(0,-2,1));
         Switch laSw=new Switch(this);laSw.setChecked(Store.lessonAlert(this));
         laSw.setOnCheckedChangeListener((b,chk)->{Store.setLessonAlert(this,chk);scheduleAllAsync();
             Toast.makeText(this,tr(chk?"تم تفعيل تنبيه الحصص":"تم إيقاف تنبيه الحصص"),Toast.LENGTH_SHORT).show();});
         laRow.addView(laSw);setCard.addView(laRow);
+        LinearLayout bellRow=rowL();
+        LinearLayout bellTexts=col();
+        bellTexts.addView(tv("🔔 جرس المدرسة لبداية الحصة ونهايتها",15,C_TEXT,true));
+        bellTexts.addView(tv("يرن عند بداية ونهاية حصص المعلم المحدد في «أنا مين» فقط.",12,C_MUTED,false));
+        bellRow.addView(bellTexts,new LinearLayout.LayoutParams(0,-2,1));
+        Switch bellSw=new Switch(this);bellSw.setChecked(Store.schoolBell(this));
+        bellSw.setOnCheckedChangeListener((b,chk)->{Store.setSchoolBell(this,chk);scheduleAllAsync();
+            if(chk)playRaw(R.raw.school_bell);
+            Toast.makeText(this,tr(chk?"تم تفعيل جرس المدرسة":"تم إيقاف جرس المدرسة"),Toast.LENGTH_SHORT).show();});
+        bellRow.addView(bellSw);setCard.addView(bellRow);
         setCard.addView(soundRow());
         LinearLayout langRow=rowL();
         langRow.addView(tv("اللغة",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
@@ -1435,7 +1432,14 @@ public class MainActivity extends Activity {
             if(previewPlayer!=null){try{previewPlayer.stop();}catch(Exception ignored){}
                 previewPlayer.release();previewPlayer=null;}
             int[] raw={R.raw.alert_bell,R.raw.alert_chime,R.raw.alert_alarm};
-            android.content.res.AssetFileDescriptor afd=getResources().openRawResourceFd(raw[idx]);
+            playRaw(raw[idx]);return;
+        }catch(Exception ignored){}
+    }
+    void playRaw(int resId){
+        try{
+            if(previewPlayer!=null){try{previewPlayer.stop();}catch(Exception ignored){}
+                previewPlayer.release();previewPlayer=null;}
+            android.content.res.AssetFileDescriptor afd=getResources().openRawResourceFd(resId);
             if(afd==null)return;
             final android.media.MediaPlayer mp=new android.media.MediaPlayer();
             previewPlayer=mp;
@@ -2270,35 +2274,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){Toast.makeText(this,tr("تعذّرت قراءة ملف النسخة"),Toast.LENGTH_LONG).show();}
     }
 
-    // ===== 8) إحصائيات =====
-    LinearLayout statsSection(){
-        LinearLayout wrap=col();
-        wrap.addView(sectionTitle("📊 إحصائيات الجدول"));
-        LinearLayout c=card();
-        Set<String> teachers=new HashSet<>(),classes=new HashSet<>(),subjects=new HashSet<>();
-        int[] perDay=new int[5];Map<String,Integer> perClass=new HashMap<>(),perTeacher=new HashMap<>(),perSubject=new HashMap<>();
-        for(Store.Entry e:entries){
-            if(e.day>=0&&e.day<5)perDay[e.day]++;
-            if(!e.teacher.trim().isEmpty()){teachers.add(e.teacher.trim());
-                perTeacher.merge(e.teacher.trim(),1,Integer::sum);}
-            subjects.add(subjectName(e.subject));
-            perSubject.merge(subjectName(e.subject),1,Integer::sum);
-            for(String cl:classSet(e.classes)){classes.add(cl);perClass.merge(cl,1,Integer::sum);}
-        }
-        c.addView(tv(entries.size()+" حصة أسبوعيًا  •  "+teachers.size()+" معلم  •  "+classes.size()+" فصل  •  "+subjects.size()+" مادة",15,C_TEXT,true));
-        int maxDay=1;for(int v:perDay)maxDay=Math.max(maxDay,v);
-        for(int d=0;d<5;d++)c.addView(statBar(Lang.day(d),perDay[d],maxDay,TEAL));
-        c.addView(tv("أكثر الفصول حصصًا",14,C_MUTED,true));
-        addTopStats(c,perClass,5,BLUE);
-        c.addView(tv("أكثر المعلمين حصصًا",14,C_MUTED,true));
-        addTopStats(c,perTeacher,5,PURPLE);
-        c.addView(tv("الحصص حسب المادة",14,C_MUTED,true));
-        addTopStats(c,perSubject,8,ORANGE);
-        c.addView(tv("حصص الاحتياطي/التبديل المسجلة: "+Store.loadCovers(this).size()+
-            "  •  مهام الإشراف: "+Store.loadDuties(this).size(),13,C_MUTED,false));
-        wrap.addView(c);
-        return wrap;
-    }
+    // ===== 8) إحصائيات الحضور (في تبويب الطلاب فقط) =====
     /** إحصائيات الحضور والغياب — مكانها تبويب الطلاب (قسم الحضور) فقط، لا الإعدادات */
     LinearLayout attendanceStatsSection(boolean animate){
         LinearLayout wrap=col();
@@ -2332,15 +2308,6 @@ public class MainActivity extends Activity {
         ac.addView(statBar(tr("⏰ متأخر"),late,total,GOLD,animate));
         wrap.addView(ac);
         return wrap;
-    }
-    void addTopStats(LinearLayout c,Map<String,Integer> map,int limit,int color){
-        List<Map.Entry<String,Integer>> list=new ArrayList<>(map.entrySet());
-        Collections.sort(list,(x,y)->y.getValue()-x.getValue());
-        int max=list.isEmpty()?1:list.get(0).getValue();
-        int n=0;
-        for(Map.Entry<String,Integer> e:list){if(n++>=limit)break;
-            c.addView(statBar(e.getKey(),e.getValue(),max,color));}
-        if(list.isEmpty())c.addView(tv("لا بيانات بعد",13,C_MUTED,false));
     }
     LinearLayout statBar(String label,int value,int max,int color){return statBar(label,value,max,color,true);}
     LinearLayout statBar(String label,int value,int max,int color,boolean animate){

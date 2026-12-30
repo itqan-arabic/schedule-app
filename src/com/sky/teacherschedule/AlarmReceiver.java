@@ -9,14 +9,19 @@ public class AlarmReceiver extends BroadcastReceiver {
         Lang.init(c);
         if(i.hasExtra("mute")){ applyMute(c,i.getIntExtra("mute",0)==1); Notifier.scheduleAll(c); return; }
         int snd=Store.sound(c); if(snd<0||snd>2)snd=0;
-        String ch="alerts_sound_"+snd;
         NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if(i.hasExtra("bell")){ ringSchoolBell(c,i,nm); Notifier.scheduleAll(c); return; }
+        // تنبيه الحصة/الاحتياطي هادئ: رنين خفيف بلا اهتزاز؛ الإشراف والفعاليات بالصوت المختار
+        boolean calm=!i.getBooleanExtra("duty",false)&&!i.getBooleanExtra("event",false);
+        String ch=calm?"lesson_calm":"alerts_sound_"+snd;
         if(Build.VERSION.SDK_INT>=26){
-            NotificationChannel nc=new NotificationChannel(ch,Lang.tr("تنبيهات الجدول والإشراف"),NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel nc=new NotificationChannel(ch,
+                Lang.tr(calm?"تنبيه الحصة الهادئ":"تنبيهات الجدول والإشراف"),
+                calm?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_HIGH);
             int[] raw={R.raw.alert_bell,R.raw.alert_chime,R.raw.alert_alarm};
-            Uri uri=Uri.parse("android.resource://"+c.getPackageName()+"/"+raw[snd]);
+            Uri uri=Uri.parse("android.resource://"+c.getPackageName()+"/"+(calm?R.raw.alert_chime:raw[snd]));
             nc.setSound(uri,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-            nc.enableVibration(true);
+            nc.enableVibration(!calm);
             nm.createNotificationChannel(nc);
         }
         if(i.getBooleanExtra("duty",false)){
@@ -67,7 +72,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,ch):new Notification.Builder(c);
             b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
              .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi)
-             .setSound(Uri.parse("android.resource://"+c.getPackageName()+"/"+new int[]{R.raw.alert_bell,R.raw.alert_chime,R.raw.alert_alarm}[snd]));
+             .setSound(Uri.parse("android.resource://"+c.getPackageName()+"/"+R.raw.alert_chime));
             nm.notify((int)((i.getLongExtra("id",1)^0x5eed)%100000000),b.build());
             Notifier.scheduleAll(c);
             return;
@@ -80,9 +85,45 @@ public class AlarmReceiver extends BroadcastReceiver {
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,ch):new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
          .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi)
-             .setSound(Uri.parse("android.resource://"+c.getPackageName()+"/"+new int[]{R.raw.alert_bell,R.raw.alert_chime,R.raw.alert_alarm}[snd]));
+             .setSound(Uri.parse("android.resource://"+c.getPackageName()+"/"+R.raw.alert_chime));
         nm.notify((int)(i.getLongExtra("id",1)%100000000),b.build());
         Notifier.scheduleAll(c);
+    }
+
+    /** جرس مدرسي عند بداية/نهاية حصة المعلم المحدد في «أنا مين» فقط */
+    void ringSchoolBell(Context c,Intent i,NotificationManager nm){
+        String me=Store.myTeacher(c).trim();
+        String teacher=i.getStringExtra("teacher");
+        if(!Store.schoolBell(c)||me.isEmpty()||teacher==null||!me.equalsIgnoreCase(teacher.trim()))return;
+        int phase=i.getIntExtra("bell",1);
+        String ch="school_bell";
+        if(Build.VERSION.SDK_INT>=26){
+            NotificationChannel nc=new NotificationChannel(ch,Lang.tr("جرس المدرسة"),NotificationManager.IMPORTANCE_HIGH);
+            nc.setSound(null,null);nc.enableVibration(true);
+            nm.createNotificationChannel(nc);
+        }
+        String title=Lang.tr(phase==1?"🔔 بدأت الحصة — جرس المدرسة":"🔔 انتهت الحصة — جرس المدرسة");
+        String body=teacher+" — "+Subjects.display(i.getStringExtra("subject"))+
+            Lang.tr(" — الفصول: ")+i.getStringExtra("classes")+" — "+
+            Store.fmt(i.getIntExtra("start",0))+"–"+Store.fmt(i.getIntExtra("end",0));
+        Intent open=new Intent(c,MainActivity.class);
+        PendingIntent pi=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,ch):new Notification.Builder(c);
+        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
+         .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi);
+        nm.notify((int)((i.getLongExtra("id",1)^0xbe11^phase)%100000000),b.build());
+        // تشغيل الجرس نفسه بصوت المنبه حتى يُسمع بوضوح
+        final PendingResult pr=goAsync();
+        try{
+            android.content.res.AssetFileDescriptor afd=c.getResources().openRawResourceFd(R.raw.school_bell);
+            final MediaPlayer mp=new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            mp.setDataSource(afd.getFileDescriptor(),afd.getStartOffset(),afd.getLength());afd.close();
+            mp.setOnCompletionListener(m->{m.release();pr.finish();});
+            mp.setOnErrorListener((m,w,e)->{m.release();pr.finish();return true;});
+            mp.prepare();mp.start();
+        }catch(Exception ex){pr.finish();}
     }
     /** كتم/إرجاع الصوت: DND إن أُذن، وإلا وضع الاهتزاز مع حفظ السابق */
     static void applyMute(Context c,boolean mute){

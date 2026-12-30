@@ -21,6 +21,7 @@ public class Notifier {
         scheduleCovers(c);
         scheduleEvents(c);
         scheduleMute(c);
+        scheduleBell(c);
         NextLessonWidget.updateAll(c);
         WidgetCommon.updateAll(c);
         if(!Store.lessonAlert(c)) return;
@@ -126,6 +127,27 @@ public class Notifier {
                 PendingIntent pi=PendingIntent.getBroadcast(c,(int)((e.id^0x9a7e^phase)%100000000),i,
                     PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
                 setAlarm(c,next(e.day,phase==0?e.start:e.end,0),pi);
+            }
+        }
+    }
+
+    /** جرس المدرسة عند بداية ونهاية حصص المعلم المحدد في «أنا مين» فقط.
+        يُلغى أي جرس قديم أولًا حتى لا يرن لمعلم سابق أو بعد إيقافه. */
+    public static void scheduleBell(Context c){
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        String me=Store.myTeacher(c).trim();
+        boolean on=Store.schoolBell(c)&&!me.isEmpty();
+        for(Store.Entry e:Store.load(c)){
+            for(int phase=1;phase<=2;phase++){
+                Intent i=new Intent(c,AlarmReceiver.class);
+                i.putExtra("bell",phase);i.putExtra("id",e.id);
+                i.putExtra("teacher",e.teacher);i.putExtra("subject",e.subject);
+                i.putExtra("classes",e.classes);i.putExtra("start",e.start);i.putExtra("end",e.end);
+                PendingIntent pi=PendingIntent.getBroadcast(c,(int)((e.id^0xbe11^phase)%100000000),i,
+                    PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                am.cancel(pi);
+                if(on&&me.equalsIgnoreCase(e.teacher==null?"":e.teacher.trim()))
+                    setAlarm(c,next(e.day,phase==1?e.start:e.end,0),pi);
             }
         }
     }
