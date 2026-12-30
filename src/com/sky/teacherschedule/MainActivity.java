@@ -625,7 +625,7 @@ public class MainActivity extends Activity {
         scan.setOnClickListener(v->scanChooser(teachers?"teachers":"students"));
         add.setOnClickListener(v->editDialog(null));
         qa.addView(scan);qa.addView(add);body.addView(qa);
-        if(teachers){body.addView(myTeacherCard());body.addView(shareMySection());}
+        if(teachers){body.addView(shareMySection());}
         if(schoolSub==0)showGridTab(teachers);
         else showPeople(teachers);
     }
@@ -666,6 +666,7 @@ public class MainActivity extends Activity {
         String me=Store.myTeacher(this);
         String dayName=new java.text.SimpleDateFormat("EEEE",Lang.locale()).format(new Date());
         String greg=new java.text.SimpleDateFormat("d MMMM yyyy",Lang.locale()).format(new Date());
+        // 1) اليوم والتاريخ والمعلم المستخدم
         LinearLayout hero=col();hero.setBackground(grad(NAVY,Color.rgb(14,116,144)));
         hero.setElevation(dp(6));hero.setPadding(dp(20),dp(20),dp(20),dp(20));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
@@ -674,68 +675,59 @@ public class MainActivity extends Activity {
         hero.addView(tvRaw("📅 "+greg+" "+(Lang.en?"(Gregorian)":"ميلادي"),16,Color.argb(235,255,255,255),true));
         String hijri=hijriDateStr();
         if(!hijri.isEmpty())hero.addView(tvRaw("🌙 "+hijri+" "+(Lang.en?"(Hijri)":"هجري"),16,Color.argb(235,255,255,255),true));
-        hero.addView(tvRaw(me.isEmpty()?tr("👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» لعرض حصصك اليومية"):"👨‍🏫 "+me,16,Color.WHITE,true));
-        int todayCount=0;Set<String> ts=new HashSet<>(),cs=new HashSet<>();
-        for(Store.Entry e:entries){if(e.day==ti&&(me.isEmpty()||me.equalsIgnoreCase(e.teacher.trim())))todayCount++;ts.add(e.teacher);cs.addAll(classSet(e.classes));}
+        hero.addView(tvRaw(me.isEmpty()?tr("👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» في الإعدادات لعرض حصصك ومادتك واختباراتك"):"👨‍🏫 "+me,16,Color.WHITE,true));
+        int todayCount=0;Set<String> ts=new HashSet<>(),cs=new HashSet<>(),mySubjects=new LinkedHashSet<>();
+        for(Store.Entry e:entries){
+            if(e.day==ti&&(me.isEmpty()||me.equalsIgnoreCase(e.teacher.trim())))todayCount++;
+            ts.add(e.teacher);cs.addAll(classSet(e.classes));
+            if(!me.isEmpty()&&me.equalsIgnoreCase(e.teacher.trim()))mySubjects.add(subjectName(e.subject));
+        }
+        if(!mySubjects.isEmpty()){
+            StringBuilder subj=new StringBuilder();
+            for(String x:mySubjects){if(subj.length()>0)subj.append("  •  ");subj.append(x);}
+            hero.addView(tvRaw(tr("📚 المادة: ")+subj.toString(),16,Color.WHITE,true));
+        }
+        // أقرب اختبار قادم للمعلم المستخدم من التقويم المدرسي
+        String todayStr2=todayStr();org.json.JSONObject nextExam=null;
+        org.json.JSONArray evs=Store.jsonArray(this,"events");
+        for(int i=0;i<evs.length();i++){org.json.JSONObject o=evs.optJSONObject(i);if(o==null)continue;
+            if("اختبار".equals(o.optString("kind"))&&o.optString("date").compareTo(todayStr2)>=0
+               &&(nextExam==null||o.optString("date").compareTo(nextExam.optString("date"))<0))nextExam=o;}
+        if(nextExam!=null)hero.addView(tvRaw(tr("📝 أقرب اختبار: ")+nextExam.optString("title")+" — "+nextExam.optString("date"),15,Color.argb(235,255,255,255),true));
         hero.addView(tv(todayCount+" حصة اليوم  •  "+ts.size()+" معلم  •  "+cs.size()+" فصل",15,Color.WHITE,true));
         body.addView(hero);
-        // إضافة سريعة: احتياطي أو حدث
-        LinearLayout qa=rowL();
-        Button addCover=primaryBtn("＋ إضافة احتياطي",PURPLE);
-        Button addEvent=primaryBtn("＋ إضافة حدث",TEAL);
-        addCover.setOnClickListener(v->{haptic(v);coverDialog();});
-        addEvent.setOnClickListener(v->{haptic(v);eventDialog();});
-        qa.addView(addCover);qa.addView(addEvent);body.addView(qa);
-        body.addView(tv("الحدث: إجازة / اختبار / فعالية",12,C_MUTED,false));
-        // حصص المعلم المستخدم اليوم
-        if(ti>=0&&!me.isEmpty()){
-            List<Store.Entry> todays=new ArrayList<>();
-            for(Store.Entry e:entries)if(e.day==ti&&me.equalsIgnoreCase(e.teacher.trim()))todays.add(e);
-            Collections.sort(todays,(x,y)->x.start-y.start);
-            body.addView(sectionTitle("حصصي اليوم ("+todays.size()+")"));
-            if(ti>=0)body.addView(nowNextCard(ti));
-            if(todays.isEmpty())body.addView(emptyState("لا حصص لك اليوم","لا حصص مسجلة باسمك لهذا اليوم"));
-            for(Store.Entry e:todays)body.addView(lessonCard(e,false));
-        }else if(me.isEmpty()){
-            LinearLayout c=card();
-            c.addView(tv("اختر اسمك لعرض حصصك اليومية هنا",16,C_TEXT,true));
-            Button pick=primaryBtn("🙋 أنا مين؟ — اختر اسمك",PURPLE);
-            pick.setLayoutParams(fullW(52));
-            pick.setOnClickListener(v->{schoolSub=0;switchTab(2);});
-            c.addView(pick);body.addView(c);
-        }else{
-            body.addView(emptyState("اليوم عطلة أسبوعية","استمتع بيومك، وجدول الأسبوع في تبويبي الطلاب والمعلمين"));
-        }
-        body.addView(coversSection(true));
-        body.addView(eventsHomeCard());
-        // تبويبات التطبيق الرئيسية
+        // 2) أقسام البرنامج
         body.addView(sectionTitle("أقسام التطبيق"));
         body.addView(bigSectionCard("جداول الطلاب","جداول الفصول الأسبوعية والمسح والتصدير",
             Color.rgb(8,74,110),TEAL,6,()->{schoolSub=0;switchTab(1);}));
         body.addView(bigSectionCard("جداول المعلمين","جداول المعلمين الأسبوعية والمسح والتصدير",
             Color.rgb(30,64,175),BLUE,2,()->{schoolSub=0;switchTab(2);}));
-        String today=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
-        Store.Duty td=null;for(Store.Duty d:Store.loadDuties(this))if(d.date.equals(today))td=d;
+        Store.Duty td=null;for(Store.Duty d:Store.loadDuties(this))if(d.date.equals(todayStr2))td=d;
         body.addView(bigSectionCard("جدول الإشراف",
             td!=null?("مشرف اليوم: "+td.teacher+"  •  صباحًا 6:15–7:00 وانصراف من 12:15"):"إشراف بوابة المدرسة والتنبيهات اليومية",
             Color.rgb(154,52,18),ORANGE,3,()->{switchTab(3);}));
         body.addView(bigSectionCard("الطلاب","الحضور ✓ والغياب × والمشاركات والواجب ودرجات الاختبارات",
             Color.rgb(6,78,59),GREEN,7,()->{switchTab(4);}));
+        // 3) الباقي: حصص المعلم اليوم، الاحتياطي، التقويم — كل ميزة مرة واحدة
+        if(ti>=0&&!me.isEmpty()){
+            List<Store.Entry> todays=new ArrayList<>();
+            for(Store.Entry e:entries)if(e.day==ti&&me.equalsIgnoreCase(e.teacher.trim()))todays.add(e);
+            Collections.sort(todays,(x,y)->x.start-y.start);
+            body.addView(sectionTitle("حصصي اليوم ("+todays.size()+")"));
+            body.addView(nowNextCard(ti));
+            if(todays.isEmpty())body.addView(emptyState("لا حصص لك اليوم","لا حصص مسجلة باسمك لهذا اليوم"));
+            for(Store.Entry e:todays)body.addView(lessonCard(e,false));
+        }else if(me.isEmpty()){
+            LinearLayout c=card();
+            c.addView(tv("اختر اسمك لعرض حصصك اليومية هنا",16,C_TEXT,true));
+            Button pick=primaryBtn("🙋 أنا مين؟ — اختر اسمك من الإعدادات",PURPLE);
+            pick.setLayoutParams(fullW(52));
+            pick.setOnClickListener(v->{switchTab(5);});
+            c.addView(pick);body.addView(c);
+        }else{
+            body.addView(emptyState("اليوم عطلة أسبوعية","استمتع بيومك، وجدول الأسبوع في تبويبي الطلاب والمعلمين"));
+        }
         body.addView(quickSearchCard());
-        // الإدخال والمشاركة والاحتياطي والتقويم (النسخ الاحتياطي في آخر تبويب مع الإعدادات)
-        body.addView(sectionTitle("الإدخال والمشاركة"));
-        LinearLayout io1=rowL();
-        Button hAdd=primaryBtn("＋ إضافة حصة يدويًا",NAVY);
-        Button hScan=primaryBtn("مسح جدول (كاميرا / صورة / PDF)",PURPLE);
-        hAdd.setOnClickListener(v->editDialog(null));
-        hScan.setOnClickListener(v->scanChooser("general"));
-        io1.addView(hAdd);io1.addView(hScan);body.addView(io1);
-        LinearLayout io2=rowL();
-        Button hShare=primaryBtn("مشاركة الجدول كنص",TEAL);
-        Button hAll=primaryBtn("تصدير كل الجداول PDF واحد",GREEN);
-        hShare.setOnClickListener(v->shareText());
-        hAll.setOnClickListener(v->exportAllPdf());
-        io2.addView(hShare);io2.addView(hAll);body.addView(io2);
         body.addView(coversSection(false));
         body.addView(eventsSection());
     }
@@ -1132,6 +1124,7 @@ public class MainActivity extends Activity {
         body.addView(statsSection());
         body.addView(settingsExtraCard());
         body.addView(sectionTitle("الإعدادات"));
+        body.addView(myTeacherCard());
         LinearLayout setCard=card();
         LinearLayout leadRow=rowL();
         leadRow.addView(tv("التنبيه قبل الحصة",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
@@ -1255,7 +1248,7 @@ public class MainActivity extends Activity {
         bkCard.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.2.1",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.2.2",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -2426,7 +2419,11 @@ public class MainActivity extends Activity {
         LinearLayout wrap=col();wrap.addView(sectionTitle("📤 مشاركة الجدول"));
         String me=Store.myTeacher(this);
         if(me.isEmpty()){
-            wrap.addView(tv("اختر اسمك في «أنا مين؟» لمشاركة جدولك، أو شارك أي جدول من شبكة الطلاب/المعلمين بأزرار التصدير.",13,C_MUTED,false));
+            wrap.addView(tv("اختر اسمك في «أنا مين؟» في الإعدادات لمشاركة جدولك، أو شارك أي جدول من شبكة الطلاب/المعلمين بأزرار التصدير.",13,C_MUTED,false));
+            Button shareTxt0=ghostBtn("مشاركة الجدول كنص",TEAL);
+            shareTxt0.setLayoutParams(fullW(50));
+            shareTxt0.setOnClickListener(v->shareText());
+            wrap.addView(shareTxt0);
             return wrap;
         }
         LinearLayout r=rowL();
@@ -2443,7 +2440,11 @@ public class MainActivity extends Activity {
             GridExport.draw(new Canvas(bmp),1754,1240,filterEntries("المعلم: "+me),"جدول المعلم: "+me);
             saveImageToGallery(bmp,"timetable-teacher-"+me,false,"مشاركة الجدول الملون");});
         r.addView(pdf);r.addView(png);wrap.addView(r);
-        savePng.setLayoutParams(fullW(50));wrap.addView(savePng);return wrap;
+        savePng.setLayoutParams(fullW(50));wrap.addView(savePng);
+        Button shareTxt=ghostBtn("مشاركة الجدول كنص",TEAL);
+        shareTxt.setLayoutParams(fullW(50));
+        shareTxt.setOnClickListener(v->shareText());
+        wrap.addView(shareTxt);return wrap;
     }
 
     // ===== 1) حضور وغياب الطلاب =====
@@ -2728,27 +2729,6 @@ public class MainActivity extends Activity {
     }
 
     // ===== 4) تقويم مدرسي =====
-    LinearLayout eventsHomeCard(){
-        LinearLayout wrap=col();
-        org.json.JSONArray a=Store.jsonArray(this,"events");
-        List<org.json.JSONObject> up=new ArrayList<>();
-        String today=todayStr();
-        Calendar cal=Calendar.getInstance();cal.add(Calendar.DAY_OF_YEAR,14);
-        String limit=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(cal.getTime());
-        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
-            String d=o.optString("date");
-            if(d.compareTo(today)>=0&&d.compareTo(limit)<=0)up.add(o);}
-        if(up.isEmpty())return wrap;
-        Collections.sort(up,(x,y)->x.optString("date").compareTo(y.optString("date")));
-        wrap.addView(sectionTitle("🗓️ قادم في التقويم المدرسي"));
-        for(org.json.JSONObject o:up){
-            LinearLayout c=card();
-            c.addView(tvRaw(tr(o.optString("kind"))+" — "+o.optString("title"),16,C_TEXT,true));
-            c.addView(tv(o.optString("date")+(o.optString("notes").isEmpty()?"":"  •  "+o.optString("notes")),13,C_MUTED,false));
-            wrap.addView(c);
-        }
-        return wrap;
-    }
     LinearLayout eventsSection(){
         LinearLayout wrap=col();wrap.addView(sectionTitle("🗓️ التقويم المدرسي"));
         LinearLayout c=card();

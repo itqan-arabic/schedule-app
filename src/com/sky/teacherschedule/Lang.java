@@ -23,7 +23,11 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.2.1","Schedule — version 4.2.1"},
+        {"Schedule — إصدار 4.2.2","Schedule — version 4.2.2"},
+        {"👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» في الإعدادات لعرض حصصك ومادتك واختباراتك","👨‍🏫 You have not chosen your name yet — pick it in Who am I in Settings to see your lessons, subject and exams"},
+        {"📚 المادة: ","📚 Subject: "},{"📝 أقرب اختبار: ","📝 Next exam: "},
+        {"🙋 أنا مين؟ — اختر اسمك من الإعدادات","🙋 Who am I? — choose your name in Settings"},
+        {"اختر اسمك في «أنا مين؟» في الإعدادات لمشاركة جدولك، أو شارك أي جدول من شبكة الطلاب/المعلمين بأزرار التصدير.","Choose your name in Who am I in Settings to share your timetable, or share any timetable from the grids with the export buttons."},
         {"ميلادي","Gregorian"},{"هجري","Hijri"},
         {"👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» لعرض حصصك اليومية","👨‍🏫 You have not chosen your name yet — pick it in \u201cWho am I?\u201d to see your daily lessons"},
         {"＋ إضافة احتياطي","＋ Add substitute"},{"＋ إضافة حدث","＋ Add event"},
