@@ -112,7 +112,9 @@ public class Lang {
         {"يتوفر تحديث جديد","A new update is available"},{"الإصدار","Version"},
         {"تنزيل وتثبيت","Download and install"},{"لاحقًا","Later"},{"حسنًا","OK"},
         {"تعذر فحص التحديثات. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.","Could not check for updates. Check your internet connection and try again."},
-        {"جارٍ تنزيل التحديث…","Downloading update…"},{"فشل تنزيل التحديث","Update download failed"},
+        {"جارٍ تنزيل التحديث…","Downloading update…"},{"فشل تنزيل التحديث","Update download failed"},{"اسمح بتثبيت التطبيقات من Schedule ثم ارجع للتطبيق وسيبدأ التحديث تلقائيًا.","Allow installing apps from Schedule, then return to the app and the update will start automatically."},
+        {"إعادة المحاولة","Retry"},{"تنزيل غير مكتمل","Incomplete download"},{"ملف التحديث صغير جدًا","Update file too small"},{"ملف التحديث غير صالح","Invalid update file"},{"تحقق من الاتصال وحاول مرة أخرى.","Check your connection and try again."},
+        
         {"تثبيت التحديث","Install update"},
         {"اسمح بتثبيت التطبيقات من Schedule ثم اضغط تحديث التطبيق مرة أخرى.","Allow installing apps from Schedule, then tap Update app again."},
         {"فتح الإعدادات","Open settings"},{"تعذر فتح مثبّت التحديث","Could not open the update installer"},

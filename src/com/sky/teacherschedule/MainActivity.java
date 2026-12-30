@@ -401,6 +401,7 @@ public class MainActivity extends Activity {
         Updater.autoCheck(this,()->refreshUpdateBadge());
         ticker.postDelayed(tickRun,60000);
     }
+    protected void onResume(){super.onResume();Updater.maybeResume(this);}
     /** رسم دائري متحرك للحضور */
     class DonutView extends View{
         float presentFrac,absentFrac,anim=0f;
