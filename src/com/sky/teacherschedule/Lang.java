@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.2.2","Schedule — version 4.2.2"},
+        {"Schedule — إصدار 4.2.3","Schedule — version 4.2.3"},
         {"👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» في الإعدادات لعرض حصصك ومادتك واختباراتك","👨‍🏫 You have not chosen your name yet — pick it in Who am I in Settings to see your lessons, subject and exams"},
         {"📚 المادة: ","📚 Subject: "},{"📝 أقرب اختبار: ","📝 Next exam: "},
         {"🙋 أنا مين؟ — اختر اسمك من الإعدادات","🙋 Who am I? — choose your name in Settings"},

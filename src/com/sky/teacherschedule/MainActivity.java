@@ -294,11 +294,17 @@ public class MainActivity extends Activity {
     ArrayAdapter<String> spinnerAdapter(List<String> items){
         return new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){
             public View getView(int pos,View v,ViewGroup parent){
-                TextView t=(TextView)super.getView(pos,v,parent);
+                TextView t=(v instanceof TextView)?(TextView)v:new TextView(MainActivity.this);
+                t.setText(getItem(pos));t.setSingleLine(true);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                t.setLayoutParams(new AbsListView.LayoutParams(-1,dp(48)));
                 styleDropdownText(t,false);return t;
             }
             public View getDropDownView(int pos,View v,ViewGroup parent){
-                TextView t=(TextView)super.getDropDownView(pos,v,parent);
+                TextView t=(v instanceof TextView)?(TextView)v:new TextView(MainActivity.this);
+                t.setText(getItem(pos));t.setSingleLine(true);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                t.setLayoutParams(new AbsListView.LayoutParams(-1,dp(54)));
                 styleDropdownText(t,true);return t;
             }
         };
@@ -309,6 +315,7 @@ public class MainActivity extends Activity {
         sp.setBackground(roundStroke(C_CARD,14,C_LINE));
         sp.setPadding(dp(6),dp(4),dp(6),dp(4));
         sp.setPopupBackgroundDrawable(roundStroke(C_CARD,14,C_LINE));
+        sp.setDropDownVerticalOffset(dp(4));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(dp(6),dp(7),dp(6),dp(7));sp.setLayoutParams(p);
         return sp;
@@ -1137,6 +1144,8 @@ public class MainActivity extends Activity {
                 if(vals[pos]!=Store.lead(MainActivity.this)){Store.setLead(MainActivity.this,vals[pos]);scheduleAllAsync();
                     Toast.makeText(MainActivity.this,tr("تم ضبط التنبيه: "+opts[pos]),Toast.LENGTH_SHORT).show();}}
             public void onNothingSelected(AdapterView<?>p){}});
+        LinearLayout.LayoutParams leadP=new LinearLayout.LayoutParams(0,-2,1.2f);
+        leadP.setMargins(dp(6),dp(7),dp(6),dp(7));leadSp.setLayoutParams(leadP);
         leadRow.addView(leadSp);setCard.addView(leadRow);
         LinearLayout laRow=rowL();
         laRow.addView(tv("🔔 تنبيه قبل الحصة مفعّل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
@@ -1248,7 +1257,7 @@ public class MainActivity extends Activity {
         bkCard.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.2.2",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.2.3",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
