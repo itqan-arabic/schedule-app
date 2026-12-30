@@ -1255,7 +1255,7 @@ public class MainActivity extends Activity {
         bkCard.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.2.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.2.1",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -2295,7 +2295,12 @@ public class MainActivity extends Activity {
         c.addView(tv("حصص الاحتياطي/التبديل المسجلة: "+Store.loadCovers(this).size()+
             "  •  مهام الإشراف: "+Store.loadDuties(this).size(),13,C_MUTED,false));
         wrap.addView(c);
-        // رسم حضور متحرك من سجلات الطلاب والحضور
+        return wrap;
+    }
+    /** إحصائيات الحضور والغياب — مكانها تبويب الطلاب (قسم الحضور) فقط، لا الإعدادات */
+    LinearLayout attendanceStatsSection(boolean animate){
+        LinearLayout wrap=col();
+        wrap.addView(sectionTitle("📊 إحصائيات الحضور والغياب"));
         int pres=0,abs=0,late=0;
         org.json.JSONArray recs=Store.jsonArray(this,"studentRecords");
         for(int i=0;i<recs.length();i++){org.json.JSONObject o=recs.optJSONObject(i);if(o==null)continue;
@@ -2320,9 +2325,9 @@ public class MainActivity extends Activity {
         legend.addView(tv("⏰ متأخر: "+late,15,GOLD,true));
         donutRow.addView(legend,new LinearLayout.LayoutParams(0,-2,1));
         ac.addView(donutRow);
-        ac.addView(statBar(tr("✓ حاضر"),pres,total,GREEN));
-        ac.addView(statBar(tr("× غائب"),abs,total,RED));
-        ac.addView(statBar(tr("⏰ متأخر"),late,total,GOLD));
+        ac.addView(statBar(tr("✓ حاضر"),pres,total,GREEN,animate));
+        ac.addView(statBar(tr("× غائب"),abs,total,RED,animate));
+        ac.addView(statBar(tr("⏰ متأخر"),late,total,GOLD,animate));
         wrap.addView(ac);
         return wrap;
     }
@@ -2863,7 +2868,7 @@ public class MainActivity extends Activity {
     String stuClass="", stuDate="", stuSubject="", stuFocus="", stuSearch="";
     boolean stuAbsentOnly=false; int stuSort=0;
     int stuSection=0, stuWeek=1, stuAttWeek=0, stuTerm=1, stuMidterm=1;
-    TextView stuSummaryText, stuStickyText; LinearLayout stuBarsBox, stuCardsBox; Button stuUndoBtn;
+    TextView stuSummaryText, stuStickyText; LinearLayout stuBarsBox, stuCardsBox, stuAttStatsBox; Button stuUndoBtn;
     List<String> stuStudentsCache=new ArrayList<>();
     final Map<String,View> stuCards=new HashMap<>();
     final Map<String,Button> stuAttBtns=new HashMap<>(), stuHwBtns=new HashMap<>();
@@ -2988,6 +2993,10 @@ public class MainActivity extends Activity {
         stuBarsBox.removeAllViews();
         stuBarsBox.addView(statBar(tr("✓ حاضر"),present,Math.max(1,stuStudentsCache.size()),GREEN,false));
         stuBarsBox.addView(statBar(tr("× غائب"),absent,Math.max(1,stuStudentsCache.size()),RED,false));
+        if(stuAttStatsBox!=null&&stuAttStatsBox.getParent()!=null){
+            stuAttStatsBox.removeAllViews();
+            stuAttStatsBox.addView(attendanceStatsSection(false));
+        }
     }
     void styleAttButton(Button att,int mark){att.setText(mark==1?"×":"✓");
         att.setContentDescription(tr(mark==1?"غائب":"حاضر"));
@@ -3216,6 +3225,9 @@ public class MainActivity extends Activity {
         repRow.addView(repT);repRow.addView(repC);repRow.addView(repP);repRow.addView(repI);
         sum.addView(repRow);
         body.addView(sum);
+        stuAttStatsBox=col();
+        stuAttStatsBox.addView(attendanceStatsSection(true));
+        body.addView(stuAttStatsBox);
         // ملخص لاصق أعلى الشاشة عند التمرير
         LinearLayout sticky=col();sticky.setBackground(grad(Color.rgb(6,78,59),GREEN));
         sticky.setElevation(dp(10));sticky.setPadding(dp(16),dp(10),dp(16),dp(10));

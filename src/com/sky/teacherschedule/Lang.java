@@ -23,7 +23,7 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.2.0","Schedule — version 4.2.0"},
+        {"Schedule — إصدار 4.2.1","Schedule — version 4.2.1"},
         {"ميلادي","Gregorian"},{"هجري","Hijri"},
         {"👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» لعرض حصصك اليومية","👨‍🏫 You have not chosen your name yet — pick it in \u201cWho am I?\u201d to see your daily lessons"},
         {"＋ إضافة احتياطي","＋ Add substitute"},{"＋ إضافة حدث","＋ Add event"},
@@ -91,6 +91,7 @@ public class Lang {
         {"＋ حصة","＋ Lesson"},{"⛨ إشراف","⛨ Duty"},{"＋ طالب","＋ Student"},{"＋ إضافة","＋ Add"},
         {"إضافة مهمة إشراف","Add duty task"},
         {"📈 الحضور والغياب","📈 Attendance and absence"},
+        {"📊 إحصائيات الحضور والغياب","📊 Attendance statistics"},
         {"✓ حاضر: ","✓ Present: "},{"× غائب: ","× Absent: "},{"⏰ متأخر: ","⏰ Late: "},
         {" ✓ حاضر"," ✓ present"},{" × غائب"," × absent"},
         {"اضغط ✓/× للحضور والغياب، أو اسحب بطاقة الطالب يمينًا للحاضر ويسارًا للغائب، و＋/− للمشاركات، وزر الواجب للتبديل. الحفظ تلقائي.",
