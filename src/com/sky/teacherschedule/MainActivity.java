@@ -543,15 +543,14 @@ public class MainActivity extends Activity {
         GradientDrawable headerBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc);
         headerBg.setCornerRadii(new float[]{0,0,0,0,dp(30),dp(30),dp(30),dp(30)});
         header.setBackground(headerBg);
-        header.setPadding(dp(isTablet()?28:18),dp(14),dp(isTablet()?28:18),dp(14));header.setElevation(dp(6));
-        LinearLayout logo=new LinearLayout(this);logo.setGravity(Gravity.CENTER);
-        logo.setBackground(round(Color.argb(55,255,255,255),16));
-        IconView logoIcon=new IconView(this,6,Color.WHITE);
-        logo.addView(logoIcon,new LinearLayout.LayoutParams(iconDp(24,28),iconDp(24,28)));
-        header.addView(logo,new LinearLayout.LayoutParams(iconDp(44,50),iconDp(44,50)));
-        LinearLayout titles=col();titles.setPaddingRelative(dp(14),0,0,0);
-        titles.addView(tv("جدول المدرسة",isTablet()?24:22,Color.WHITE,true));
-        headerSub=tv("",13,Color.argb(225,255,255,255),false);
+        header.setPadding(dp(isTablet()?28:16),dp(14),dp(isTablet()?28:16),dp(14));header.setElevation(dp(6));
+        // بلا أيقونة جدول بجانب العنوان (طلب Sky): العنوان وحده في سطر واحد
+        LinearLayout titles=col();
+        TextView headerTitle=tv("جدول المدرسة",isTablet()?24:21,Color.WHITE,true);
+        headerTitle.setSingleLine(true);
+        titles.addView(headerTitle);
+        headerSub=tv("",12,Color.argb(225,255,255,255),false);
+        headerSub.setMaxLines(2);headerSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titles.addView(headerSub);
         header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
         // زر إجراءات القسم المدمج في الشريط العلوي (حضور/انضباط/اختبارات فقط):
