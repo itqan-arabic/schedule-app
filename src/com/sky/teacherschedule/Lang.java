@@ -23,7 +23,19 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
-        {"Schedule — إصدار 4.11.0","Schedule — version 4.11.0"},
+        {"Schedule — إصدار 4.12.0","Schedule — version 4.12.0"},
+        {"📅 أسبوع الحضور والغياب","📅 Attendance week"},
+        {"📅 أسبوع انضباط الصف","📅 Class Discipline week"},
+        {"● الأسبوع الحالي","● Current week"},
+        {"موضع الأسبوع في الفصل","Week position in term"},
+        {"📅 اختيار أسبوع","📅 Choose week"},
+        {"📍 الذهاب إلى الأسبوع الحالي","📍 Go to current week"},
+        {"📅 اختر أسبوع الحضور والغياب","📅 Choose attendance week"},
+        {"📅 اختر أسبوع انضباط الصف","📅 Choose Class Discipline week"},
+        {"الأسبوع السابق","Previous week"},{"الأسبوع التالي","Next week"},
+        {"لا يوجد أسبوع دراسة حالي الآن (إجازة أو بين الفصلين)","No current study week now (holiday or between terms)"},
+        {"فيه أيام إجازة هذا الأسبوع","This week has holiday days"},
+        {"اليوم","Today"},
         {"عطلة مطولة","Long vacation"},{"إجازة قومية","National holiday"},
         {"＋ إضافة حدث (إجازة / عطلة مطولة / إجازة قومية / اختبار / فعالية)","＋ Add event (holiday / long vacation / national holiday / exam / activity)"},
         {"لا فعاليات قادمة. أضف إجازة أو عطلة مطولة أو إجازة قومية أو اختبارًا أو فعالية وسيصلك تنبيه قبلها، والعطل والإجازات تنزل تلقائيًا في إعدادات البرنامج وتتفعّل في حضور وغياب الطلاب.","No upcoming events. Add a holiday, long vacation, national holiday, exam or activity and you will be reminded before it; holidays and vacations automatically go into the app Settings and activate in student attendance."},

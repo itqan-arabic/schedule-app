@@ -1298,7 +1298,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.11.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.12.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -3213,6 +3213,91 @@ public class MainActivity extends Activity {
         return termLabel(wi.term)+" — "+tr("الأسبوع ")+wi.termWeek+" ("+shortDate(Store.weekDayDate(this,week,0))
             +" – "+shortDate(Store.weekDayDate(this,week,4))+")"
             +(wi.partialHoliday()?" 🏖":"");}
+    /** محدّد أسبوع واضح: الفصل ورقم الأسبوع وتواريخه، السابق/التالي، اختيار من قائمة، وقفزة للأسبوع الحالي */
+    void setStuWeek(boolean attendance,int week){
+        if(attendance){if(week==stuAttWeek)return;stuAttWeek=week;Store.setAttWeek(this,week);
+            stuDate=Store.weekDayDate(this,week,Math.max(0,stuAttDay));}
+        else{if(week==stuWeek)return;stuWeek=week;}
+        stuUndoStack.clear();showTabInPlace();}
+    void weekPickDialog(boolean attendance){
+        final List<Integer> nums=termWeeks(stuTerm);
+        int sel=attendance?stuAttWeek:stuWeek;
+        Store.WeekInfo cur=Store.currentWeek(this);
+        String[] items=new String[nums.size()];
+        for(int i=0;i<nums.size();i++){int w=nums.get(i);
+            items[i]=(w==sel?"✓ ":"")+weekSpinnerLabel(w)
+                +(cur!=null&&cur.num==w?"  ● "+tr("الأسبوع الحالي"):"");}
+        new AlertDialog.Builder(this)
+            .setTitle(tr(attendance?"📅 اختر أسبوع الحضور والغياب":"📅 اختر أسبوع انضباط الصف")
+                +" — "+termLabel(stuTerm))
+            .setSingleChoiceItems(items,Math.max(0,nums.indexOf(sel)),
+                (d,pos)->{d.dismiss();setStuWeek(attendance,nums.get(pos));})
+            .setNegativeButton(tr("إلغاء"),null).show();}
+    LinearLayout weekSelector(boolean attendance,int color){
+        int week=attendance?stuAttWeek:stuWeek;
+        final List<Integer> nums=termWeeks(stuTerm);
+        int idx=Math.max(0,nums.indexOf(week));
+        Store.WeekInfo wi=Store.weekInfo(this,week);
+        Store.WeekInfo cur=Store.currentWeek(this);
+        boolean isCur=cur!=null&&cur.num==week;
+        LinearLayout box=col();
+        box.setBackground(roundStroke(dark?Color.rgb(16,32,44):Color.rgb(236,253,245),18,color));
+        box.setPadding(dp(14),dp(12),dp(14),dp(12));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+        bp.setMargins(dp(2),dp(8),dp(2),dp(8));box.setLayoutParams(bp);
+        LinearLayout title=rowL();
+        TextView tt=tv(attendance?"📅 أسبوع الحضور والغياب":"📅 أسبوع انضباط الصف",15,color,true);
+        tt.setSingleLine(false);
+        title.addView(tt,new LinearLayout.LayoutParams(0,-2,1));
+        TextView badge=tvRaw(isCur?tr("● الأسبوع الحالي")
+            :tr("الأسبوع ")+wi.termWeek+"/"+nums.size(),13,isCur?GREEN:C_MUTED,true);
+        badge.setSingleLine(false);badge.setGravity(Gravity.END);
+        title.addView(badge);box.addView(title);
+        TextView big=tvRaw(tr("الأسبوع ")+wi.termWeek+"  •  "+termLabel(wi.term),21,C_TEXT,true);
+        big.setSingleLine(false);box.addView(big);
+        TextView dates=tvRaw(Lang.day(0)+" "+shortDate(Store.weekDayDate(this,week,0))
+            +"  –  "+Lang.day(4)+" "+shortDate(Store.weekDayDate(this,week,4))
+            +"   •   "+tr("أسبوع الدراسة ")+week+"/"+Store.totalWeeks(this),14,C_MUTED,false);
+        dates.setSingleLine(false);box.addView(dates);
+        if(wi.partialHoliday()){
+            TextView hol=tvRaw("🏖 "+tr("فيه أيام إجازة هذا الأسبوع"),13,ORANGE,true);
+            hol.setSingleLine(false);box.addView(hol);}
+        box.addView(statBar(tr("موضع الأسبوع في الفصل"),idx+1,Math.max(1,nums.size()),color,false));
+        LinearLayout nav=rowL();
+        Button prev=ghostBtn("◀ السابق",color);
+        Button pick=primaryBtn("📅 اختيار أسبوع",color);
+        Button next=ghostBtn("التالي ▶",color);
+        for(Button b:new Button[]{prev,pick,next}){
+            b.setSingleLine(false);b.setTextSize(14*fontScale);
+            b.setMinHeight(dp(56));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),b==pick?1.35f:1f);
+            lp.setMargins(dp(4),dp(6),dp(4),dp(6));b.setLayoutParams(lp);}
+        prev.setEnabled(idx>0);prev.setAlpha(idx>0?1f:0.4f);
+        next.setEnabled(idx<nums.size()-1);next.setAlpha(idx<nums.size()-1?1f:0.4f);
+        prev.setContentDescription(tr("الأسبوع السابق"));
+        next.setContentDescription(tr("الأسبوع التالي"));
+        prev.setOnClickListener(v->{haptic(v);if(idx>0)setStuWeek(attendance,nums.get(idx-1));});
+        next.setOnClickListener(v->{haptic(v);if(idx<nums.size()-1)setStuWeek(attendance,nums.get(idx+1));});
+        pick.setOnClickListener(v->{haptic(v);weekPickDialog(attendance);});
+        nav.addView(prev);nav.addView(pick);nav.addView(next);box.addView(nav);
+        if(cur!=null&&!isCur){
+            Button jump=ghostBtn("📍 الذهاب إلى الأسبوع الحالي",GREEN);
+            jump.setSingleLine(false);jump.setLayoutParams(fullW(52));
+            jump.setOnClickListener(v->{haptic(v);
+                if(cur.term!=stuTerm){stuTerm=cur.term;stuMidterm=1;}
+                if(attendance){stuAttWeek=cur.num;Store.setAttWeek(MainActivity.this,cur.num);
+                    Calendar tc=Store.parseDate(todayStr());
+                    stuAttDay=tc==null?0:Math.max(0,Math.min(4,tc.get(Calendar.DAY_OF_WEEK)-1));
+                    stuDate=Store.weekDayDate(MainActivity.this,cur.num,stuAttDay);}
+                else stuWeek=cur.num;
+                stuUndoStack.clear();stuLastOrder.clear();showTabInPlace();});
+            box.addView(jump);
+        } else if(cur==null){
+            TextView note=tv("لا يوجد أسبوع دراسة حالي الآن (إجازة أو بين الفصلين)",13,C_MUTED,false);
+            note.setSingleLine(false);box.addView(note);
+        }
+        return box;
+    }
     /** أسبوع سجل حضور من تاريخه الميلادي، أو من رقمه القديم إن لا تاريخ */
     int recordWeek(org.json.JSONObject o){
         String d=o.optString("date","");
@@ -3523,11 +3608,17 @@ public class MainActivity extends Activity {
         r.addView(tv("الفصل",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
         r.addView(classSpinner(stuClass,v->{stuClass=v;stuUndoStack.clear();showTabInPlace();}));
         Button newCls=ghostBtn("＋ فصل جديد",GREEN);
-        newCls.setLayoutParams(new LinearLayout.LayoutParams(dp(120),dp(46)));
+        newCls.setSingleLine(false);newCls.setEllipsize(null);
+        {LinearLayout.LayoutParams ncp=new LinearLayout.LayoutParams(0,dp(52),0.85f);
+         ncp.setMargins(dp(4),dp(6),dp(4),dp(6));newCls.setLayoutParams(ncp);}
         newCls.setOnClickListener(v->newClassDialog());
         r.addView(newCls);c.addView(r);
         LinearLayout r2=rowL();
-        Button dateB=ghostBtn("",TEAL);dateB.setText(tr("التاريخ: ")+stuDate);
+        Button dateB=ghostBtn("",TEAL);
+        {Calendar dc=Store.parseDate(stuDate);
+         int ddow=dc==null?0:Math.max(0,Math.min(4,dc.get(Calendar.DAY_OF_WEEK)-1));
+         dateB.setText(tr("التاريخ: ")+Lang.day(ddow)+" "+shortDate(stuDate));}
+        dateB.setSingleLine(false);dateB.setEllipsize(null);dateB.setMinHeight(dp(52));
         dateB.setOnClickListener(v->{
             String[] pp=stuDate.split("-");
             new DatePickerDialog(this,(dp2,y,m,d)->{
@@ -3538,7 +3629,9 @@ public class MainActivity extends Activity {
                 stuUndoStack.clear();showTabInPlace();
             },Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2])).show();});
         EditText subj=input("المادة (اختياري)");subj.setText(stuSubject);
-        subj.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        subj.setMinHeight(dp(52));
+        {LinearLayout.LayoutParams sjp=new LinearLayout.LayoutParams(0,dp(52),1);
+         sjp.setMargins(dp(4),dp(6),dp(4),dp(6));subj.setLayoutParams(sjp);}
         subj.addTextChangedListener(new TextWatcher(){
             public void afterTextChanged(Editable e){stuSubject=e.toString().trim();}
             public void beforeTextChanged(CharSequence s,int a,int b,int cc){}
@@ -3551,6 +3644,10 @@ public class MainActivity extends Activity {
         manage.setOnClickListener(v->studentListDialog(stuClass));
         imp.setOnClickListener(v->importStudentNamesChooser());
         addOne.setOnClickListener(v->addStudentDialog());
+        for(Button bb:new Button[]{manage,imp,addOne}){bb.setSingleLine(false);bb.setEllipsize(null);
+            bb.setTextSize(13*fontScale);bb.setMinHeight(dp(54));
+            LinearLayout.LayoutParams bbp=new LinearLayout.LayoutParams(0,dp(54),1);
+            bbp.setMargins(dp(4),dp(6),dp(4),dp(6));bb.setLayoutParams(bbp);}
         br.addView(manage);br.addView(imp);br.addView(addOne);c.addView(br);
         body.addView(c);
         List<String> students=stuClass.isEmpty()?new ArrayList<>():Store.students(this,stuClass);
@@ -3573,7 +3670,10 @@ public class MainActivity extends Activity {
         for(int t=1;t<=2;t++){final int tt=t;
             Button tb=stuTerm==t?primaryBtn(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني",TEAL)
                                  :ghostBtn(t==1?"الفصل الدراسي الأول":"الفصل الدراسي الثاني",TEAL);
-            tb.setSingleLine(false);tb.setTextSize(14*fontScale);
+            tb.setSingleLine(false);tb.setEllipsize(null);tb.setTextSize(14*fontScale);
+            tb.setMinHeight(dp(56));
+            {LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(56),1);
+             tp.setMargins(dp(4),dp(6),dp(4),dp(6));tb.setLayoutParams(tp);}
             tb.setOnClickListener(v->{if(stuTerm!=tt){haptic(v);stuTerm=tt;stuMidterm=1;
                 clampWeeksToTerm();stuUndoStack.clear();stuLastOrder.clear();showTabInPlace();}});
             termRow.addView(tb);}
@@ -3583,7 +3683,10 @@ public class MainActivity extends Activity {
         int[] segCols={GREEN,PURPLE,BLUE};
         for(int i=0;i<3;i++){final int si=i;
             Button sb=stuSection==i?primaryBtn(segLabels[i],segCols[i]):ghostBtn(segLabels[i],segCols[i]);
-            sb.setSingleLine(false);sb.setTextSize(13*fontScale);
+            sb.setSingleLine(false);sb.setEllipsize(null);sb.setTextSize(13*fontScale);
+            sb.setMinHeight(dp(60));
+            {LinearLayout.LayoutParams sp2=new LinearLayout.LayoutParams(0,dp(60),1);
+             sp2.setMargins(dp(4),dp(6),dp(4),dp(6));sb.setLayoutParams(sp2);}
             sb.setOnClickListener(v->{if(stuSection!=si){stuSection=si;showTabInPlace();}});
             seg.addView(sb);}
         body.addView(seg);
@@ -3604,33 +3707,20 @@ public class MainActivity extends Activity {
             +"  •  مشاركات "+part+"  •  واجب مكتمل "+hwDone,15,C_TEXT,true);
         sum.addView(stuSummaryText);
         sum.addView(tv("اضغط ✓/× للحضور والغياب، أو اسحب بطاقة الطالب يمينًا للحاضر ويسارًا للغائب. الحفظ تلقائي.",12,C_MUTED,false));
-        LinearLayout awr=rowL();
-        awr.addView(tv("أسبوع الحضور والغياب",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-        Spinner awSp=newSpinner();
-        final List<Integer> attWeekNums=termWeeks(stuTerm);
-        List<String> attWeeks=new ArrayList<>();
-        for(int i:attWeekNums)attWeeks.add(weekSpinnerLabel(i));
-        awSp.setAdapter(spinnerAdapter(attWeeks));
-        awSp.setSelection(Math.max(0,attWeekNums.indexOf(stuAttWeek)));
-        awSp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        awSp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
-                if(pos<attWeekNums.size()&&attWeekNums.get(pos)!=stuAttWeek){stuAttWeek=attWeekNums.get(pos);Store.setAttWeek(MainActivity.this,stuAttWeek);
-                    stuDate=Store.weekDayDate(MainActivity.this,stuAttWeek,stuAttDay);
-                    stuUndoStack.clear();showTabInPlace();}}
-            public void onNothingSelected(android.widget.AdapterView<?> p){}});
-        awr.addView(awSp);sum.addView(awr);
-        sum.addView(tvRaw(weekRangeText(stuAttWeek)+"  •  "+tr("بداية العام الدراسي: ")
-            +shortDate(Store.schoolYearStart(this)),13,C_MUTED,false));
+        sum.addView(weekSelector(true,GREEN));
         LinearLayout dayRow=rowL();
         for(int d=0;d<5;d++){final int dd=d;
             String ddate=Store.weekDayDate(this,stuAttWeek,d);
             String hol=Store.holidayNameOn(this,ddate);
-            String dl=Lang.day(d)+"\n"+shortDate(ddate)+(hol.isEmpty()?"":"\n🏖 "+tr(hol.equals("إجازة")?"إجازة":hol));
+            boolean isToday=ddate.equals(todayStr());
+            String dl=(stuAttDay==d?"✓ ":"")+Lang.day(d)+"\n"+shortDate(ddate)
+                +(isToday?"\n● "+tr("اليوم"):"")
+                +(hol.isEmpty()?"":"\n🏖 "+tr(hol.equals("إجازة")?"إجازة":hol));
             Button db=stuAttDay==d?primaryBtn(dl,hol.isEmpty()?GREEN:ORANGE):ghostBtn(dl,hol.isEmpty()?GREEN:ORANGE);
-            db.setSingleLine(false);db.setTextSize(16*fontScale);
+            db.setSingleLine(false);db.setEllipsize(null);db.setTextSize(15*fontScale);
+            db.setContentDescription(Lang.day(d)+" "+shortDate(ddate));
             db.setLineSpacing(dp(3),1.15f);db.setPadding(dp(2),dp(10),dp(2),dp(10));
-            LinearLayout.LayoutParams dbp=new LinearLayout.LayoutParams(0,dp(92),1);
+            LinearLayout.LayoutParams dbp=new LinearLayout.LayoutParams(0,dp(104),1);
             dbp.setMargins(dp(3),dp(8),dp(3),dp(8));db.setLayoutParams(dbp);
             db.setOnClickListener(v->{haptic(v);stuAttDay=dd;
                 stuDate=Store.weekDayDate(MainActivity.this,stuAttWeek,dd);
@@ -3650,11 +3740,16 @@ public class MainActivity extends Activity {
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
         stuUndoBtn.setAlpha(stuUndoStack.isEmpty()?0.45f:1f);
         stuUndoBtn.setOnClickListener(v->{haptic(v);undoLastStu();});
-        for(Button b:new Button[]{allPresent,absentOnly,stuUndoBtn}){b.setSingleLine(false);b.setTextSize(13*fontScale);}
+        for(Button b:new Button[]{allPresent,absentOnly,stuUndoBtn}){b.setSingleLine(false);b.setEllipsize(null);
+            b.setTextSize(13*fontScale);b.setMinHeight(dp(54));
+            LinearLayout.LayoutParams qap=new LinearLayout.LayoutParams(0,dp(54),1);
+            qap.setMargins(dp(4),dp(6),dp(4),dp(6));b.setLayoutParams(qap);}
         qa1.addView(allPresent);qa1.addView(absentOnly);qa1.addView(stuUndoBtn);sum.addView(qa1);
         LinearLayout qa3=rowL();
         EditText search=input("🔍 بحث عن طالب");search.setText(stuSearch);
-        search.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        search.setMinHeight(dp(52));
+        {LinearLayout.LayoutParams sep=new LinearLayout.LayoutParams(0,dp(52),1.2f);
+         sep.setMargins(dp(4),dp(6),dp(4),dp(6));search.setLayoutParams(sep);}
         search.addTextChangedListener(new TextWatcher(){
             public void afterTextChanged(Editable e){stuSearch=e.toString();applyStuFilterSort();}
             public void beforeTextChanged(CharSequence s,int a,int b,int cc){}
@@ -3664,7 +3759,8 @@ public class MainActivity extends Activity {
             {"الترتيب: القائمة","الترتيب: الاسم","الترتيب: الغائب أولًا"})));
         if(stuSort>2)stuSort=0;
         sortSp.setSelection(stuSort);
-        sortSp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        {LinearLayout.LayoutParams sop=new LinearLayout.LayoutParams(0,dp(52),1);
+         sop.setMargins(dp(4),dp(6),dp(4),dp(6));sortSp.setLayoutParams(sop);}
         sortSp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(android.widget.AdapterView<?> parent,View v,int pos,long id){
                 if(pos!=stuSort){stuSort=pos;applyStuFilterSort();}}
@@ -3703,7 +3799,7 @@ public class MainActivity extends Activity {
             if(name.equals(stuFocus)) card.setBackground(roundStroke(dark?Color.rgb(10,46,38):Color.rgb(209,250,229),22,GREEN));
             LinearLayout row=rowL();
             LinearLayout texts=col();
-            texts.addView(tvRaw(idx+". "+n,17,C_TEXT,true));
+            {TextView nm=tvRaw(idx+". "+n,17,C_TEXT,true);nm.setSingleLine(false);texts.addView(nm);}
             final TextView gradeTv=tvRaw("",13,C_MUTED,false);
             final TextView behNoteTv=tvRaw("",13,C_MUTED,false);
             row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
@@ -3713,7 +3809,7 @@ public class MainActivity extends Activity {
             att.setText(mark==1?"×":"✓");
             att.setContentDescription(tr(mark==1?"غائب":"حاضر"));
             att.setBackground(round(mark==1?RED:GREEN,14));
-            att.setLayoutParams(new LinearLayout.LayoutParams(dp(58),dp(50)));
+            att.setLayoutParams(new LinearLayout.LayoutParams(dp(64),dp(56)));
             att.setOnClickListener(v->{haptic(v);pushUndo("حضور وغياب");
                 org.json.JSONObject rr=studentRecord(true);
                 int nm=recInt(rr,"marks",name,0)==1?0:1;
@@ -3987,22 +4083,7 @@ public class MainActivity extends Activity {
     void showWeeklySection(LinearLayout body,List<String> students){
         LinearLayout head=card();
         head.addView(tv("⭐ تقرير انضباط الصف — درجات الأسبوع من ٥: السلوك والمشاركة والواجب",17,C_TEXT,true));
-        head.addView(tvRaw(weekRangeText(stuWeek)+"  •  "+tr("بداية العام الدراسي: ")
-            +shortDate(Store.schoolYearStart(this)),13,C_MUTED,false));
-        LinearLayout r=rowL();
-        r.addView(tv("الأسبوع",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-        Spinner wk=newSpinner();
-        final List<Integer> wkNums=termWeeks(stuTerm);
-        List<String> weeks=new ArrayList<>();
-        for(int i:wkNums)weeks.add(weekSpinnerLabel(i));
-        wk.setAdapter(spinnerAdapter(weeks));
-        wk.setSelection(Math.max(0,wkNums.indexOf(stuWeek)));
-        wk.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        wk.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
-                if(pos<wkNums.size()&&wkNums.get(pos)!=stuWeek){stuWeek=wkNums.get(pos);stuUndoStack.clear();showTabInPlace();}}
-            public void onNothingSelected(android.widget.AdapterView<?> p){}});
-        r.addView(wk);head.addView(r);
+        head.addView(weekSelector(false,PURPLE));
         Button all5=ghostBtn("⭐ الكل ٥/٥ هذا الأسبوع",PURPLE);
         all5.setLayoutParams(fullW(48));
         all5.setOnClickListener(v->{haptic(v);pushUndo("درجات أسبوعية");
@@ -4039,18 +4120,23 @@ public class MainActivity extends Activity {
             idx++;final String name=n;
             LinearLayout card=card();
             LinearLayout top=rowL();
-            top.addView(tvRaw(idx+". "+n,17,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+            {TextView nm=tvRaw(idx+". "+n,17,C_TEXT,true);nm.setSingleLine(false);top.addView(nm,new LinearLayout.LayoutParams(0,-2,1));}
             int[] sc0=weeklyScores(wkRec,n);
             TextView total=tvRaw((sc0[0]+sc0[1]+sc0[2])+"/15",16,PURPLE,true);
             top.addView(total);top.addView(studentReportBtn(name));card.addView(top);
             for(int f=0;f<3;f++){
                 final String field=fields[f];
                 LinearLayout row=rowL();row.setPadding(dp(4),dp(4),dp(4),0);
-                row.addView(tv(labels[f],13,C_MUTED,true),new LinearLayout.LayoutParams(0,-2,1));
-                Button minus=ghostBtn("−",RED);minus.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(42)));
+                TextView flab=tv(labels[f],14,C_MUTED,true);flab.setSingleLine(false);
+                row.addView(flab,new LinearLayout.LayoutParams(0,-2,1));
+                Button minus=ghostBtn("−",RED);minus.setTextSize(18*fontScale);
+                {LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(56),dp(50));
+                 mp.setMargins(dp(4),dp(5),dp(4),dp(5));minus.setLayoutParams(mp);}
                 TextView val=tvRaw(sc0[f]+"/5",16,C_TEXT,true);
                 val.setGravity(Gravity.CENTER);val.setLayoutParams(new LinearLayout.LayoutParams(dp(58),-2));
-                Button plus=ghostBtn("＋",GREEN);plus.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(42)));
+                Button plus=ghostBtn("＋",GREEN);plus.setTextSize(18*fontScale);
+                {LinearLayout.LayoutParams pp2=new LinearLayout.LayoutParams(dp(56),dp(50));
+                 pp2.setMargins(dp(4),dp(5),dp(4),dp(5));plus.setLayoutParams(pp2);}
                 minus.setOnClickListener(v->{pushUndo("درجات أسبوعية");
                     int nv=Math.max(0,weeklyScores(name)[field.equals("behavior")?0:field.equals("participation")?1:2]-1);
                     weeklyPut(name,field,nv);val.setText(nv+"/5");
@@ -4087,6 +4173,9 @@ public class MainActivity extends Activity {
         LinearLayout r2=rowL();
         for(int m=1;m<=2;m++){final int mm=m;
             Button b=stuMidterm==m?primaryBtn("ميدتيرم "+m,TEAL):ghostBtn("ميدتيرم "+m,TEAL);
+            b.setSingleLine(false);b.setEllipsize(null);b.setMinHeight(dp(54));
+            {LinearLayout.LayoutParams mbp=new LinearLayout.LayoutParams(0,dp(54),1);
+             mbp.setMargins(dp(4),dp(6),dp(4),dp(6));b.setLayoutParams(mbp);}
             b.setOnClickListener(v->{if(stuMidterm!=mm){stuMidterm=mm;stuUndoStack.clear();showTabInPlace();}});
             r2.addView(b);}
         head.addView(r2);
@@ -4115,7 +4204,7 @@ public class MainActivity extends Activity {
             idx++;final String name=n;
             LinearLayout card=card();
             LinearLayout topE=rowL();
-            topE.addView(tvRaw(idx+". "+n,17,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
+            {TextView nm=tvRaw(idx+". "+n,17,C_TEXT,true);nm.setSingleLine(false);topE.addView(nm,new LinearLayout.LayoutParams(0,-2,1));}
             topE.addView(studentReportBtn(name));card.addView(topE);
             TextView sum=tvRaw(examCardSummary(name),13,C_MUTED,false);
             card.addView(sum);
@@ -4123,11 +4212,12 @@ public class MainActivity extends Activity {
             for(int f=0;f<3;f++){
                 final String field=fields[f];
                 LinearLayout cell=col();
-                cell.addView(tv(labels[f],12,C_MUTED,true));
+                TextView elab=tv(labels[f],13,C_MUTED,true);elab.setSingleLine(false);
+                elab.setGravity(Gravity.CENTER);cell.addView(elab);
                 double cur=examScore(rec,n,field);
                 EditText e=input("—");e.setText(cur<0?"":trimNum(cur));
                 e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
-                e.setGravity(Gravity.CENTER);
+                e.setGravity(Gravity.CENTER);e.setMinHeight(dp(54));e.setTextSize(17*fontScale);
                 e.addTextChangedListener(new TextWatcher(){
                     public void afterTextChanged(Editable ed){
                         String t=ed.toString().trim();
