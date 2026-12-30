@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     LinearLayout pageBody;
     // تحديث الإعدادات في مكانها دون إعادة تحميل: مراجع عناصر الواجهة الحالية
     ScrollView curScroll; boolean noPageAnim=false;
-    View rootView,headerView,fabBtn,updateBadge; Button updateBtn;
+    View rootView,headerView,updateBadge; Button updateBtn;
     final List<LinearLayout> navItems=new ArrayList<>();
     final List<IconView> navIcons=new ArrayList<>();
     int cachedDutyCount=-1; long cachedDutyAt=0;
@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         noPageAnim=true;buildShell();noPageAnim=false;
         if(curScroll!=null)curScroll.post(()->curScroll.scrollTo(0,y));
     }
-    /** تبديل تبويب في مكانه: تحديث التنقل والشريط والزر العائم والمحتوى فقط، دون إعادة بناء التطبيق */
+    /** تبديل تبويب في مكانه: تحديث التنقل والشريط والمحتوى فقط، دون إعادة بناء التطبيق */
     void switchTab(int idx){
         if(idx==tab&&content!=null&&content.getChildCount()>0){return;}
         tab=idx;
@@ -114,8 +114,6 @@ public class MainActivity extends Activity {
             if(sel){navItems.get(i).setScaleX(0.92f);navItems.get(i).setScaleY(0.92f);
                 navItems.get(i).animate().scaleX(1f).scaleY(1f).setDuration(200).start();}}
         if(todayBar!=null){todayBar.setVisibility(tab==0?View.VISIBLE:View.GONE);updateTodayBar();}
-        if(fabBtn instanceof Button){String[] fabTxt={"＋ حصة","＋ حصة","＋ حصة","⛨ إشراف","＋ طالب","＋ إضافة"};
-            ((Button)fabBtn).setText(tr(fabTxt[tab]));}
         showTab();
     }
     /** تحديث المحتوى في مكانه بلا حركة تحميل وبلا فقدان موضع التمرير */
@@ -142,7 +140,7 @@ public class MainActivity extends Activity {
         fontScale=Lang.en?fontScaleEn:fontScaleAr;
         rescaleTextTree(getWindow().getDecorView(),arabic,newVal/(float)oldVal);
     }
-    /** تطبيق لون التطبيق على الشريط والتنقل والزر العائم وعناصر الإعدادات مباشرة */
+    /** تطبيق لون التطبيق على الشريط والتنقل وعناصر الإعدادات مباشرة */
     void applyThemeInPlace(){
         palette();
         if(rootView!=null)rootView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -152,7 +150,6 @@ public class MainActivity extends Activity {
             GradientDrawable.Orientation.LEFT_RIGHT,new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)}));
         if(tab>=0&&tab<navItems.size())
             navItems.get(tab).setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),22));
-        if(fabBtn!=null)fabBtn.setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),28));
         for(int i=0;i<themeCells.size();i++){boolean sel=colorTheme==i;
             themeCells.get(i).setBackground(sel?roundStroke(Color.TRANSPARENT,16,themePrimary()):null);
             if(i<themeCellLabels.size()){TextView lb=themeCellLabels.get(i);
@@ -164,7 +161,7 @@ public class MainActivity extends Activity {
             b.setBackground(roundStroke(C_CARD,12,accentText(themePrimary())));}
     }
     void updateSoundRows(){
-        String[] names={"🔔 الجرس","🎵 الرنين الهادئ","⏰ المنبه"};
+        String[] names={"🔔 جرس لطيف","🎵 نغمة هادئة","⏰ تنبيه واضح"};
         for(Button[] row:soundBtnRows)for(int i=0;i<row.length;i++){
             boolean sel=Store.sound(this)==i;
             row[i].setText(tr((sel?"✓ ":"")+names[i]));
@@ -200,10 +197,10 @@ public class MainActivity extends Activity {
         int[][] bgD={{4,26,30},{24,14,42},{34,26,8},{36,14,28}};
         int[] bg=dark?bgD[Math.max(0,Math.min(3,colorTheme))]:bgL[Math.max(0,Math.min(3,colorTheme))];
         C_BG=Color.rgb(bg[0],bg[1],bg[2]);
-        C_CARD=dark?Color.rgb(20,27,48):Color.WHITE;
+        C_CARD=dark?Color.rgb(22,30,54):Color.WHITE;
         C_TEXT=dark?Color.rgb(240,244,255):Color.rgb(15,32,58);
         C_MUTED=dark?Color.rgb(165,180,205):Color.rgb(92,110,140);
-        C_LINE=dark?Color.rgb(48,62,96):Color.rgb(205,220,245);
+        C_LINE=dark?Color.rgb(62,80,122):Color.rgb(196,214,242);
     }
 
     /** لون نص مميز واضح على البطاقات في الوضعين: أغمق في الفاتح وأفتح في الداكن */
@@ -223,7 +220,7 @@ public class MainActivity extends Activity {
         s.setThumbTintList(android.content.res.ColorStateList.valueOf(accentText(TEAL)));
         s.setTrackTintList(android.content.res.ColorStateList.valueOf(C_LINE));return s;}
     /** نوافذ منبثقة بثيم يتبع وضع التطبيق حتى لا يظهر نص أبيض على أبيض أو أسود على أسود */
-    int dialogTheme(){return dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert;}
+    int dialogTheme(){return dark?R.style.ScheduleDialogDark:R.style.ScheduleDialogLight;}
     AlertDialog.Builder dlgBuilder(){return new AlertDialog.Builder(this,dialogTheme());}
     /** منزلق حجم خط مستقل للعربية أو الإنجليزية: 70٪ إلى 150٪ بخطوات 5٪ */
     LinearLayout fontSliderRow(boolean arabic){
@@ -290,18 +287,18 @@ public class MainActivity extends Activity {
         GradientDrawable d=new GradientDrawable();d.setColor(Color.TRANSPARENT);d.setSize(dp(6),0);
         l.setDividerDrawable(d);l.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);return l;}
     LinearLayout card(){
-        LinearLayout c=col();c.setBackground(roundStroke(C_CARD,22,C_LINE));
-        c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setElevation(dp(3));
+        LinearLayout c=col();c.setBackground(roundStroke(C_CARD,26,C_LINE));
+        c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setElevation(dp(5));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(9),0,dp(9));c.setLayoutParams(p);return c;}
     Button primaryBtn(String s,int bg){
         Button b=new Button(this);b.setText(tr(s));b.setTextColor(Color.WHITE);b.setTextSize(15*fontScale);
-        applyFont(b,true);b.setBackground(gradR(darken(bg,0.18f),darken(bg,0.38f),14));b.setElevation(dp(4));b.setAllCaps(false);
+        applyFont(b,true);b.setBackground(gradR(darken(bg,0.10f),darken(bg,0.42f),17));b.setElevation(dp(5));b.setAllCaps(false);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);
         p.setMargins(dp(6),dp(7),dp(6),dp(7));b.setLayoutParams(p);return b;}
     Button ghostBtn(String s,int color){
         Button b=new Button(this);b.setText(tr(s));b.setTextColor(accentText(color));b.setTextSize(14*fontScale);
-        applyFont(b,true);b.setBackground(roundStroke(C_CARD,12,accentText(color)));b.setAllCaps(false);
+        applyFont(b,true);b.setBackground(roundStroke(C_CARD,16,accentText(color)));b.setAllCaps(false);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);
         p.setMargins(dp(6),dp(7),dp(6),dp(7));b.setLayoutParams(p);return b;}
     /** عرض كامل مع هوامش واضحة حتى لا تلتصق الأزرار ببعضها */
@@ -312,7 +309,7 @@ public class MainActivity extends Activity {
         EditText e=new EditText(this);e.setHint(tr(hint));e.setSingleLine(true);
         e.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);e.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         e.setTextColor(C_TEXT);e.setHintTextColor(C_MUTED);e.setTextSize(15*fontScale);applyFont(e,false);
-        e.setBackground(roundStroke(C_CARD,14,C_LINE));e.setPadding(dp(14),dp(12),dp(14),dp(12));
+        e.setBackground(roundStroke(C_CARD,16,C_LINE));e.setPadding(dp(16),dp(13),dp(16),dp(13));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(7),0,dp(7));e.setLayoutParams(p);return e;}
 
@@ -346,9 +343,9 @@ public class MainActivity extends Activity {
     ArrayAdapter<String> spinnerAdapter(String[] items){return spinnerAdapter(Arrays.asList(items));}
     Spinner newSpinner(){
         Spinner sp=new Spinner(this);
-        sp.setBackground(roundStroke(C_CARD,14,C_LINE));
+        sp.setBackground(roundStroke(C_CARD,16,C_LINE));
         sp.setPadding(dp(6),dp(4),dp(6),dp(4));
-        sp.setPopupBackgroundDrawable(roundStroke(C_CARD,14,C_LINE));
+        sp.setPopupBackgroundDrawable(roundStroke(C_CARD,18,C_LINE));
         sp.setDropDownVerticalOffset(dp(4));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(dp(6),dp(7),dp(6),dp(7));sp.setLayoutParams(p);
@@ -524,7 +521,9 @@ public class MainActivity extends Activity {
                  : tab==5? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
                  :         new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)};
         LinearLayout header=rowL();headerView=header;
-        header.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc));
+        GradientDrawable headerBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc);
+        headerBg.setCornerRadii(new float[]{0,0,0,0,dp(30),dp(30),dp(30),dp(30)});
+        header.setBackground(headerBg);
         header.setPadding(dp(isTablet()?28:18),dp(14),dp(isTablet()?28:18),dp(14));header.setElevation(dp(6));
         LinearLayout logo=new LinearLayout(this);logo.setGravity(Gravity.CENTER);
         logo.setBackground(round(Color.argb(55,255,255,255),16));
@@ -567,13 +566,13 @@ public class MainActivity extends Activity {
         theme.setOnClickListener(v->{Store.setDark(this,!dark);rebuildInPlace();});
         header.addView(theme);
         root.addView(header);
-        // شريط «اليوم» ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك الجاية وإشراف اليوم
+        // شريط «اليوم» ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم
         todayBar=rowL();todayBar.setLayoutDirection(dir());
         todayBar.setBackground(roundStroke(dark?Color.rgb(10,38,44):Color.rgb(236,253,245),0,TEAL));
         todayBar.setPadding(dp(16),dp(9),dp(16),dp(9));todayBar.setElevation(dp(4));
         todayBarText=tvRaw("",14,C_TEXT,true);todayBarText.setSingleLine(false);
         todayBar.addView(todayBarText,new LinearLayout.LayoutParams(0,-2,1));
-        todayBar.setContentDescription(tr("شريط اليوم: الأسبوع الحالي وحصتك الجاية وإشراف اليوم"));
+        todayBar.setContentDescription(tr("شريط اليوم: الأسبوع الحالي وحصتك القادمة وإشراف اليوم"));
         todayBar.setOnClickListener(v->{haptic(v);switchTab(4);});
         todayBar.setVisibility(tab==0?View.VISIBLE:View.GONE);
         root.addView(todayBar);
@@ -591,6 +590,10 @@ public class MainActivity extends Activity {
             dark?new int[]{Color.rgb(18,24,46),Color.rgb(28,18,54),Color.rgb(8,38,44)}
                 :new int[]{Color.WHITE,Color.rgb(238,242,255),Color.rgb(224,252,246)}));
         navBar.setPadding(dp(12),dp(10),dp(12),dp(12));
+        GradientDrawable navBg=(GradientDrawable)navBar.getBackground();navBg.setCornerRadius(dp(30));
+        navBg.setStroke(dp(1),C_LINE);
+        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);
+        navLp.setMargins(dp(14),dp(6),dp(14),dp(14));navBar.setLayoutParams(navLp);
         String[] labels={"الرئيسية","جداول الطلاب","جداول المعلمين","الإشراف","متابعة الطلاب","المزيد"};
         int[] kinds={5,6,2,3,7,4};
         int[] accents={NAVY,TEAL,BLUE,ORANGE,GREEN,PURPLE};
@@ -622,32 +625,11 @@ public class MainActivity extends Activity {
         }
         root.addView(navBar);
         frame.addView(root);
-        // زر عائم ذكي يتغير حسب التبويب
-        {
-            String[] fabTxt={"＋ حصة","＋ حصة","＋ حصة","⛨ إشراف","＋ طالب","＋ إضافة"};
-            String[] fabDesc={"إضافة حصة","إضافة حصة","إضافة حصة","إضافة مهمة إشراف","إضافة طالب","إضافة حصة"};
-            Button fab=new Button(this);fabBtn=fab;
-            fab.setText(tr(fabTxt[tab]));fab.setTextColor(Color.WHITE);fab.setTextSize(15*fontScale);
-            applyFont(fab,true);fab.setAllCaps(false);
-            fab.setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),28));fab.setElevation(dp(10));
-            fab.setPadding(dp(18),dp(10),dp(18),dp(10));
-            fab.setContentDescription(tr(fabDesc[tab]));
-            FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(-2,iconDp(54,58));
-            fp.gravity=Gravity.BOTTOM|Gravity.START;fp.setMargins(dp(20),0,0,dp(104));
-            fab.setLayoutParams(fp);
-            if(!noPageAnim){fab.setAlpha(0f);fab.setTranslationY(dp(30));
-            fab.animate().alpha(1f).translationY(0).setDuration(350).setStartDelay(120).start();}
-            fab.setOnClickListener(v->{haptic(v);
-                if(tab==3)dutyChooser();
-                else if(tab==4){if(Store.calendarDefined(this))addStudentDialog();else switchTab(5);}
-                else editDialog(null);});
-            frame.addView(fab);
-        }
         setContentView(frame);
         updateHeaderSub();
         showTab();
     }
-    /** نص شريط اليوم الثابت: الأسبوع الحالي + الحصة الحالية/الجاية + إشراف اليوم */
+    /** نص شريط اليوم الثابت: الأسبوع الحالي + الحصة الحالية/القادمة + إشراف اليوم */
     void updateTodayBar(){
         if(todayBarText==null)return;
         StringBuilder sb=new StringBuilder("📌 ");
@@ -667,7 +649,7 @@ public class MainActivity extends Activity {
             if(!me.isEmpty()&&!me.equalsIgnoreCase(e.teacher.trim()))continue;
             if(next==null||e.start<next.start)next=e;}
         sb.append("  •  ");
-        if(next!=null)sb.append(tr(next.start<=nowMin?"● حصتك الآن: ":"⏳ حصتك الجاية: "))
+        if(next!=null)sb.append(tr(next.start<=nowMin?"● حصتك الآن: ":"⏳ حصتك القادمة: "))
             .append(subjectName(next.subject)).append(" ").append(next.classes)
             .append(" ").append(Store.fmt(next.start));
         else sb.append(tr("لا حصص قادمة اليوم"));
@@ -689,7 +671,7 @@ public class MainActivity extends Activity {
         soundBtnRows.clear();themeCells.clear();themeCellLabels.clear();
         accentTexts.clear();accentGhostBtns.clear();iconCellImgs.clear();iconCellLabels.clear();
         ScrollView sv=new ScrollView(this);curScroll=sv;
-        LinearLayout body=col();int pad=isTablet()?36:16;body.setPadding(dp(pad),dp(12),dp(pad),dp(96));pageBody=body;
+        LinearLayout body=col();int pad=isTablet()?36:16;body.setPadding(dp(pad),dp(12),dp(pad),dp(28));pageBody=body;
         sv.addView(body);sv.setTag(body);
         content.removeAllViews();content.addView(sv);
         if(!noPageAnim){body.setAlpha(0f);body.setTranslationY(dp(18));
@@ -774,13 +756,10 @@ public class MainActivity extends Activity {
             return d+" "+(Lang.en?monthsEn[m]:monthsAr[m])+" "+y+(Lang.en?" AH":"هـ");
         }catch(Exception e){return "";}
     }
-    /** إخفاء شريط إجراءات متابعة الطلاب اللاصق وإرجاع الزر العائم لموضعه */
+    /** إخفاء شريط إجراءات متابعة الطلاب اللاصق */
     void hideStuActionBar(){
         if(stuActionBar!=null){stuActionBar.setVisibility(View.GONE);stuActionBar.removeAllViews();}
         stuStickyText=null;
-        if(fabBtn!=null&&fabBtn.getLayoutParams() instanceof FrameLayout.LayoutParams){
-            FrameLayout.LayoutParams fp=(FrameLayout.LayoutParams)fabBtn.getLayoutParams();
-            fp.bottomMargin=dp(104);fabBtn.setLayoutParams(fp);}
     }
     /** شريط إجراءات لاصق أسفل متابعة الطلاب (خارج التمرير): عنوان/عدّاد + أزرار القسم الحالي */
     void setStuActionBar(String label,Button[] btns){
@@ -798,9 +777,6 @@ public class MainActivity extends Activity {
             row.addView(b);}
         stuActionBar.addView(row);
         stuActionBar.setVisibility(View.VISIBLE);
-        if(fabBtn!=null&&fabBtn.getLayoutParams() instanceof FrameLayout.LayoutParams){
-            FrameLayout.LayoutParams fp=(FrameLayout.LayoutParams)fabBtn.getLayoutParams();
-            fp.bottomMargin=dp(210);fabBtn.setLayoutParams(fp);}
     }
     Button stuBarBtn(String label,int color,Runnable go){
         Button b=ghostBtn(label,color);
@@ -869,7 +845,7 @@ public class MainActivity extends Activity {
         hero.addView(tvRaw("📅 "+greg+" "+(Lang.en?"(Gregorian)":"ميلادي"),16,Color.argb(235,255,255,255),true));
         String hijri=hijriDateStr();
         if(!hijri.isEmpty())hero.addView(tvRaw("🌙 "+hijri+" "+(Lang.en?"(Hijri)":"هجري"),16,Color.argb(235,255,255,255),true));
-        hero.addView(tvRaw(me.isEmpty()?tr("👨‍🏫 لم تختر اسمك بعد — اختره من «أنا مين؟» في الإعدادات لعرض حصصك ومادتك واختباراتك"):"👨‍🏫 "+me,16,Color.WHITE,true));
+        hero.addView(tvRaw(me.isEmpty()?tr("👨‍🏫 لم تختر اسمك بعد — اختره من «من أنا؟» في الإعدادات لعرض حصصك ومادتك واختباراتك"):"👨‍🏫 "+me,16,Color.WHITE,true));
         // الرئيسية لليوم فقط: عدّاد ومواد اليوم دون إحصائيات عامة
         int todayCount=0;Set<String> mySubjects=new LinkedHashSet<>();
         for(Store.Entry e:entries){
@@ -915,7 +891,7 @@ public class MainActivity extends Activity {
         }else if(me.isEmpty()){
             LinearLayout c=card();
             c.addView(tv("اختر اسمك لعرض حصصك اليومية هنا",16,C_TEXT,true));
-            Button pick=primaryBtn("🙋 أنا مين؟ — اختر اسمك من الإعدادات",PURPLE);
+            Button pick=primaryBtn("🙋 من أنا؟ — اختر اسمك من الإعدادات",PURPLE);
             pick.setLayoutParams(fullW(52));
             pick.setOnClickListener(v->{switchTab(5);});
             c.addView(pick);body.addView(c);
@@ -1354,7 +1330,7 @@ public class MainActivity extends Activity {
     LinearLayout soundRow(){
         LinearLayout wrap=col();
         wrap.addView(tv("صوت التنبيه",15,C_TEXT,true));
-        String[] names={"🔔 الجرس","🎵 الرنين الهادئ","⏰ المنبه"};
+        String[] names={"🔔 جرس لطيف","🎵 نغمة هادئة","⏰ تنبيه واضح"};
         LinearLayout r=rowL();
         final Button[] rowBtns=new Button[3];soundBtnRows.add(rowBtns);
         for(int i=0;i<3;i++){
@@ -1428,8 +1404,8 @@ public class MainActivity extends Activity {
         LinearLayout gPrivacy=settingsGroup(body,"🔕 الكتم والقفل",
             "كتم تلقائي حصص قفل بصمة رمز خصوصية mute lock pin fingerprint privacy do not disturb");
         gPrivacy.addView(settingsExtraCard());
-        LinearLayout gProfile=settingsGroup(body,"🙋 أنا مين؟",
-            "أنا مين اسمي المعلم حسابي حصصي تنبيهاتي who am i my name teacher profile account");
+        LinearLayout gProfile=settingsGroup(body,"🙋 من أنا؟",
+            "من أنا أنا مين اسمي المعلم حسابي حصصي تنبيهاتي who am i my name teacher profile account");
         gProfile.addView(myTeacherCard());
         LinearLayout gAlerts=settingsGroup(body,"🔔 التنبيهات والجرس",
             "تنبيه حصة جرس مدرسة صوت رنين منبه دقيق alerts bell sound ring exact alarm notification");
@@ -1447,7 +1423,7 @@ public class MainActivity extends Activity {
         LinearLayout bellRow=rowL();
         LinearLayout bellTexts=col();
         bellTexts.addView(tv("🔔 جرس المدرسة لبداية الحصة ونهايتها",15,C_TEXT,true));
-        bellTexts.addView(tv("يرن عند بداية ونهاية حصص المعلم المحدد في «أنا مين» فقط.",12,C_MUTED,false));
+        bellTexts.addView(tv("يرن عند بداية ونهاية حصص المعلم المحدد في «من أنا» فقط.",12,C_MUTED,false));
         bellRow.addView(bellTexts,new LinearLayout.LayoutParams(0,-2,1));
         Switch bellSw=styledSwitch();bellSw.setChecked(Store.schoolBell(this));
         bellSw.setOnCheckedChangeListener((b,chk)->{Store.setSchoolBell(this,chk);scheduleAllAsync();
@@ -1603,12 +1579,12 @@ public class MainActivity extends Activity {
         bkRow.addView(bkExp);bkRow.addView(bkImp);bkCard.addView(bkRow);
         bkCard.addView(tv("النسخة تشمل الحصص والإشراف والاحتياطي والطلاب والحضور والمشاركات والواجب والدرجات والتقويم والإعدادات (دون رمز القفل). اختر مكان الحفظ (الجهاز أو Google Drive) من منتقي الملفات.",12,C_MUTED,false));
         bkCard.addView(tv("لا يوجد حفظ تلقائي: لا تُحفظ أي نسخة إلا عندما تضغط زر الحفظ بنفسك. بياناتك داخل التطبيق لا تُحذف إلا بتأكيد منك.",12,C_MUTED,false));
-        Button bkNow=ghostBtn("💾 حفظ نسخة الآن في Downloads/Schedule",TEAL);
+        Button bkNow=ghostBtn("💾 حفظ نسخة الآن في Download/schedule",TEAL);
         bkNow.setLayoutParams(fullW(50));
         bkNow.setOnClickListener(v->{haptic(v);
             new Thread(()->{boolean ok=false;try{ok=AutoBackup.runNow(getApplicationContext());}catch(Exception ignored){}
                 final boolean done=ok;
-                runOnUiThread(()->Toast.makeText(this,tr(done?"تم حفظ النسخة الاحتياطية في Downloads/Schedule ✅":"تعذّر حفظ النسخة الاحتياطية"),Toast.LENGTH_LONG).show());}).start();});
+                runOnUiThread(()->Toast.makeText(this,tr(done?"تم حفظ النسخة الاحتياطية في Download/schedule ✅":"تعذّر حفظ النسخة الاحتياطية"),Toast.LENGTH_LONG).show());}).start();});
         bkCard.addView(bkNow);
         LinearLayout gAbout=settingsGroup(body,"ℹ️ حول التطبيق والتحديث",
             "حول إصدار دليل استخدام تحديث about version guide update");
@@ -1636,7 +1612,7 @@ public class MainActivity extends Activity {
         e.setHint(tr(hint));e.setText(val);e.setSingleLine(true);e.setThreshold(1);
         e.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);e.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         e.setTextColor(C_TEXT);e.setHintTextColor(C_MUTED);e.setTextSize(16);
-        e.setBackground(roundStroke(C_CARD,14,C_LINE));e.setPadding(dp(14),dp(12),dp(14),dp(12));
+        e.setBackground(roundStroke(C_CARD,16,C_LINE));e.setPadding(dp(16),dp(13),dp(16),dp(13));
         List<String> sug=new ArrayList<>(new LinkedHashSet<>(suggestions));
         Collections.sort(sug,String.CASE_INSENSITIVE_ORDER);
         e.setDropDownBackgroundDrawable(roundStroke(C_CARD,14,C_LINE));
@@ -1786,7 +1762,7 @@ public class MainActivity extends Activity {
                         ContentValues cv=new ContentValues();
                         cv.put(MediaStore.Images.Media.DISPLAY_NAME,"academic-calendar-"+System.currentTimeMillis()+".jpg");
                         cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
-                        if(Build.VERSION.SDK_INT>=29)cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/TeacherSchedule");
+                        if(Build.VERSION.SDK_INT>=29)cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/schedule");
                         cameraUri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
                         Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                         if(cameraUri!=null)i.putExtra(MediaStore.EXTRA_OUTPUT,cameraUri);
@@ -2017,7 +1993,7 @@ public class MainActivity extends Activity {
                 ContentValues cv=new ContentValues();
                 cv.put(MediaStore.Images.Media.DISPLAY_NAME,(duty?"gate-duty-":"schedule-")+System.currentTimeMillis()+".jpg");
                 cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
-                if(Build.VERSION.SDK_INT>=29) cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/TeacherSchedule");
+                if(Build.VERSION.SDK_INT>=29) cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/schedule");
                 cameraUri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
                 Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                 if(cameraUri!=null) i.putExtra(MediaStore.EXTRA_OUTPUT,cameraUri);
@@ -2478,7 +2454,7 @@ public class MainActivity extends Activity {
         String y=x==null?"schedule":x.trim().replaceAll("[^\\p{L}\\p{N}._-]+","-");
         return y.isEmpty()?"schedule":y;
     }
-    /** حفظ صورة في معرض الهاتف (Pictures/Schedule) عبر MediaStore، ومشاركتها اختياريًا */
+    /** حفظ صورة في معرض الهاتف (Pictures/schedule) عبر MediaStore، ومشاركتها اختياريًا */
     Uri saveImageToGallery(Bitmap bmp,String baseName,boolean share,String chooser){
         try{
             if(bmp==null){Toast.makeText(this,tr("لا توجد صورة لحفظها بعد"),Toast.LENGTH_SHORT).show();return null;}
@@ -2486,7 +2462,7 @@ public class MainActivity extends Activity {
             cv.put(MediaStore.Images.Media.DISPLAY_NAME,safeFileName(baseName)+"-"+System.currentTimeMillis()+".png");
             cv.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
             if(Build.VERSION.SDK_INT>=29){
-                cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/Schedule");
+                cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/schedule");
                 cv.put(MediaStore.Images.Media.IS_PENDING,1);
             }
             Uri uri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
@@ -2499,7 +2475,7 @@ public class MainActivity extends Activity {
                 done.put(MediaStore.Images.Media.IS_PENDING,0);
                 getContentResolver().update(uri,done,null,null);
             }
-            Toast.makeText(this,tr("حُفظت الصورة في المعرض (Pictures/Schedule)"),Toast.LENGTH_LONG).show();
+            Toast.makeText(this,tr("حُفظت الصورة في المعرض (Pictures/schedule)"),Toast.LENGTH_LONG).show();
             if(share){
                 Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/png");
                 i.putExtra(Intent.EXTRA_STREAM,uri);
@@ -2568,7 +2544,7 @@ public class MainActivity extends Activity {
             cv.put(MediaStore.Downloads.MIME_TYPE,"application/pdf");
             Uri uri=null;
             if(Build.VERSION.SDK_INT>=29){
-                cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/TeacherSchedule");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/schedule");
                 uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
             }
             if(uri!=null){
@@ -2578,7 +2554,7 @@ public class MainActivity extends Activity {
                 i.putExtra(Intent.EXTRA_STREAM,uri);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 startActivity(Intent.createChooser(i,tr("مشاركة الجدول الملون PDF")));
-                Toast.makeText(this,tr("حُفظ PDF في التنزيلات (Download/TeacherSchedule)"),Toast.LENGTH_LONG).show();
+                Toast.makeText(this,tr("حُفظ PDF في التنزيلات (Download/schedule)"),Toast.LENGTH_LONG).show();
             }else{
                 doc.close();
                 Toast.makeText(this,tr("تصدير PDF يحتاج أندرويد 10 أو أحدث، استخدم الصورة"),Toast.LENGTH_LONG).show();
@@ -2738,7 +2714,7 @@ public class MainActivity extends Activity {
             cv.put(MediaStore.Downloads.MIME_TYPE,"application/pdf");
             Uri uri=null;
             if(Build.VERSION.SDK_INT>=29){
-                cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/TeacherSchedule");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/schedule");
                 uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
             }
             if(uri!=null){
@@ -3085,7 +3061,7 @@ public class MainActivity extends Activity {
         sp.setAdapter(spinnerAdapter(cls));
         int idx=cls.indexOf(current);if(idx>=0)sp.setSelection(idx);
         final boolean[] firstSel={idx<0};
-        sp.setBackground(roundStroke(C_CARD,14,C_LINE));sp.setPadding(dp(10),dp(8),dp(10),dp(8));
+        sp.setBackground(roundStroke(C_CARD,16,C_LINE));sp.setPadding(dp(10),dp(8),dp(10),dp(8));
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?>p,View v,int pos,long id){
                 if(firstSel[0]){firstSel[0]=false;return;}
@@ -3094,7 +3070,7 @@ public class MainActivity extends Activity {
         return sp;
     }
 
-    // ===== 6) وضع «أنا مين» =====
+    // ===== 6) وضع «من أنا» =====
     LinearLayout myTeacherCard(){
         LinearLayout wrap=col();
         LinearLayout c=card();
@@ -3106,14 +3082,14 @@ public class MainActivity extends Activity {
         sp.setAdapter(spinnerAdapter(opts));
         int idx=teachersList().indexOf(me);sp.setSelection(idx<0?0:idx+1);
         final boolean[] firstMe={idx<0&&!me.isEmpty()};
-        sp.setBackground(roundStroke(C_CARD,14,C_LINE));sp.setPadding(dp(10),dp(8),dp(10),dp(8));
+        sp.setBackground(roundStroke(C_CARD,16,C_LINE));sp.setPadding(dp(10),dp(8),dp(10),dp(8));
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?>p,View v,int pos,long id){
                 if(firstMe[0]){firstMe[0]=false;return;}
                 String v2=pos==0?"":teachersList().get(pos-1);
                 if(!v2.equals(Store.myTeacher(MainActivity.this))){
                     Store.setMyTeacher(MainActivity.this,v2);scheduleAllAsync();
-                    Toast.makeText(MainActivity.this,tr(v2.isEmpty()?"أُلغي وضع «أنا مين»":"تم: حصصك وتنبيهاتك أنت فقط"),Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this,tr(v2.isEmpty()?"أُلغي وضع «من أنا»":"تم: حصصك وتنبيهاتك أنت فقط"),Toast.LENGTH_SHORT).show();
                     rebuildInPlace();
                 }}
             public void onNothingSelected(AdapterView<?>p){}});
@@ -3124,7 +3100,7 @@ public class MainActivity extends Activity {
         LinearLayout wrap=col();wrap.addView(sectionTitle("📤 مشاركة الجدول"));
         String me=Store.myTeacher(this);
         if(me.isEmpty()){
-            wrap.addView(tv("اختر اسمك في «أنا مين؟» في الإعدادات لمشاركة جدولك، أو شارك أي جدول من شبكة الطلاب/المعلمين بأزرار التصدير.",13,C_MUTED,false));
+            wrap.addView(tv("اختر اسمك في «من أنا؟» في الإعدادات لمشاركة جدولك، أو شارك أي جدول من شبكة الطلاب/المعلمين بأزرار التصدير.",13,C_MUTED,false));
             Button shareTxt0=ghostBtn("مشاركة الجدول كنص",TEAL);
             shareTxt0.setLayoutParams(fullW(50));
             shareTxt0.setOnClickListener(v->shareText());
@@ -4847,7 +4823,7 @@ public class MainActivity extends Activity {
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(20),dp(14),dp(20),dp(8));
         LinearLayout hero=col();hero.setBackground(grad(GREEN,PURPLE));hero.setPadding(dp(18),dp(16),dp(18),dp(16));
         hero.addView(tv("استيراد أسماء الطلاب",21,Color.WHITE,true));
-        hero.addView(tv("صوّر قائمة الطلاب أو اختر صورة أو ملف PDF أو ملف Excel بشيت لكل فصل، وستعاين كل الأسماء المستخرجة وتعدّلها وتختار الفصل قبل الحفظ",13,Color.argb(235,255,255,255),false));
+        hero.addView(tv("صوّر قائمة الطلاب أو اختر صورة أو ملف PDF أو ملف Excel بورقة لكل فصل، وستعاين كل الأسماء المستخرجة وتعدّلها وتختار الفصل قبل الحفظ",13,Color.argb(235,255,255,255),false));
         box.addView(hero);
         box.addView(wizardHeader(1));
         final AlertDialog[] dlg=new AlertDialog[1];
@@ -4856,7 +4832,7 @@ public class MainActivity extends Activity {
             {"🖼","صورة مخزنة في الجهاز","اختر صورة قائمة الطلاب من المعرض أو الملفات"},
             {"📄","ملف PDF","استورد قائمة الطلاب بصيغة PDF (نص أو صورة)"},
             {"📝","ملف نصي / CSV","استورد الأسماء من ملف نصي، اسم في كل سطر"},
-            {"📊","ملف Excel","استورد من ملف Excel ‏(xlsx / xls) — كل شيت فصل واسم الشيت اسم الفصل"}};
+            {"📊","ملف Excel","استورد من ملف Excel ‏(xlsx / xls) — كل ورقة فصل واسم الورقة اسم الفصل"}};
         int[] cols={GREEN,TEAL,ORANGE,PURPLE,BLUE};
         for(int i=0;i<opts.length;i++){
             final int idx=i;
@@ -4885,7 +4861,7 @@ public class MainActivity extends Activity {
                 ContentValues cv=new ContentValues();
                 cv.put(MediaStore.Images.Media.DISPLAY_NAME,"students-"+System.currentTimeMillis()+".jpg");
                 cv.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
-                if(Build.VERSION.SDK_INT>=29)cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/TeacherSchedule");
+                if(Build.VERSION.SDK_INT>=29)cv.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/schedule");
                 cameraUri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cv);
                 Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                 if(cameraUri!=null)i.putExtra(MediaStore.EXTRA_OUTPUT,cameraUri);
@@ -5183,7 +5159,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,tr("تعذّر قراءة ملف الأسماء"),Toast.LENGTH_LONG).show();}
     }
 void importStudentNamesExcel(Uri uri){
-        ProgressDialog pd=ProgressDialog.show(this,tr("قراءة أسماء الطلاب"),tr("جارٍ قراءة ملف Excel واستخراج الأسماء من كل شيت…"),true,false);
+        ProgressDialog pd=ProgressDialog.show(this,tr("قراءة أسماء الطلاب"),tr("جارٍ قراءة ملف Excel واستخراج الأسماء من كل ورقة…"),true,false);
         new Thread(()->{
             try{
                 List<ExcelImport.Sheet> sheets;
@@ -5192,24 +5168,24 @@ void importStudentNamesExcel(Uri uri){
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
                     dlgBuilder().setTitle(tr("تعذّرت قراءة Excel"))
-                        .setMessage(tr("لم نتمكن من قراءة هذا الملف. تأكد أنه ملف Excel ‏(xlsx أو xls) وفيه شيت لكل فصل وعمود لأسماء الطلاب."))
+                        .setMessage(tr("لم نتمكن من قراءة هذا الملف. تأكد أنه ملف Excel ‏(xlsx أو xls) وفيه ورقة لكل فصل وعمود لأسماء الطلاب."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
         }).start();
     }
-    /** معاينة Excel: كل شيت فصل — عدد الأسماء، تعديلها، وربط الشيت بفصل موجود أو جديد */
+    /** معاينة Excel: كل ورقة فصل — عدد الأسماء، تعديلها، وربط الورقة بفصل موجود أو جديد */
     void previewExcelImport(List<ExcelImport.Sheet> sheets){
         int total=0; for(ExcelImport.Sheet sh:sheets) total+=sh.names.size();
         if(sheets.isEmpty()||total==0){
             dlgBuilder().setTitle(tr("نتيجة القراءة"))
-                .setMessage(tr("لم نستخرج أسماء طلاب من هذا الملف. تأكد أن كل شيت لفصل واحد وفيه عمود «اسم الطالب» واسم في كل سطر."))
+                .setMessage(tr("لم نستخرج أسماء طلاب من هذا الملف. تأكد أن كل ورقة لفصل واحد وفيه عمود «اسم الطالب» واسم في كل سطر."))
                 .setPositiveButton(tr("حسنًا"),null).show();
             return;
         }
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(18),dp(10),dp(18),dp(10));
         box.addView(wizardHeader(2));
         TextView summary=tv("",16,accentText(GREEN),true);box.addView(summary);
-        box.addView(tv("كل شيت في الملف فصل. راجع أسماء كل شيت وعدّلها، واختر الفصل الذي ستُضاف إليه (اسم الشيت افتراضيًا)، وألغِ تحديد أي شيت لا تريده:",13,C_MUTED,false));
+        box.addView(tv("كل ورقة في الملف فصل. راجع أسماء كل ورقة وعدّلها، واختر الفصل الذي ستُضاف إليه (اسم الورقة افتراضيًا)، وألغِ تحديد أي ورقة لا تريده:",13,C_MUTED,false));
         List<String> existing=classesList();
         final List<CheckBox> checks=new ArrayList<>();
         final List<Spinner> spinners=new ArrayList<>();
@@ -5219,19 +5195,19 @@ void importStudentNamesExcel(Uri uri){
             int sh2=0,nm=0;
             for(int i=0;i<sheets.size();i++) if(checks.get(i).isChecked()){
                 sh2++; nm+=parseStudentNames(editors.get(i).getText().toString()).size();}
-            summary.setText(tr("سيُستورد ")+nm+tr(" اسمًا من ")+sh2+tr(" شيت"));
+            summary.setText(tr("سيُستورد ")+nm+tr(" اسمًا من ")+sh2+tr(" ورقة"));
         };
         for(ExcelImport.Sheet sh:sheets){
             LinearLayout c=card();c.setPadding(dp(16),dp(12),dp(16),dp(12));
             LinearLayout head=rowL();
             CheckBox cb=styledCheckBox();
             cb.setChecked(!sh.names.isEmpty());
-            cb.setText(tr("شيت «")+sh.name+"»");
+            cb.setText(tr("ورقة «")+sh.name+"»");
             cb.setTextColor(C_TEXT);cb.setTextSize(17);
             head.addView(cb,new LinearLayout.LayoutParams(0,-2,1));
             TextView cnt=tv("",14,accentText(GREEN),true);head.addView(cnt);
             c.addView(head);
-            c.addView(tv("الفصل الذي ستُضاف إليه أسماء هذا الشيت:",13,C_MUTED,false));
+            c.addView(tv("الفصل الذي ستُضاف إليه أسماء هذا الورقة:",13,C_MUTED,false));
             List<String> opts=new ArrayList<>(existing);
             String match=null;
             for(String ex:existing) if(ex.equalsIgnoreCase(sh.name.trim())) match=ex;
@@ -5269,7 +5245,7 @@ void importStudentNamesExcel(Uri uri){
         updSummary.run();
         ScrollView sv=new ScrollView(this);sv.addView(box);
         AlertDialog dlg=dlgBuilder()
-            .setTitle(tr("معاينة Excel — ")+sheets.size()+tr(" شيت، ")+total+tr(" اسمًا")).setView(sv)
+            .setTitle(tr("معاينة Excel — ")+sheets.size()+tr(" ورقة، ")+total+tr(" اسمًا")).setView(sv)
             .setPositiveButton(tr("التالي: الملخص"),null)
             .setNegativeButton(tr("إلغاء"),null).create();
         dlg.setOnShowListener(d->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
@@ -5285,8 +5261,8 @@ void importStudentNamesExcel(Uri uri){
                 xlSum.append("• ").append(sheets.get(i).name).append(" ← ").append(t0)
                      .append(tr(": ")).append(n).append(tr(" اسمًا")).append("\n");}
             if(xlSheets==0){
-                Toast.makeText(this,tr("لا أسماء للحفظ — حدّد شيتًا واحدًا على الأقل فيه أسماء"),Toast.LENGTH_LONG).show();return;}
-            String xlSummary=tr("• شيتات محددة: ")+xlSheets+tr(" من ")+sheets.size()+"\n"
+                Toast.makeText(this,tr("لا أسماء للحفظ — حدّد ورقةًا واحدًا على الأقل فيه أسماء"),Toast.LENGTH_LONG).show();return;}
+            String xlSummary=tr("• أوراق محددة: ")+xlSheets+tr(" من ")+sheets.size()+"\n"
                 +tr("• إجمالي الأسماء في المعاينة: ")+xlNames+"\n"
                 +(replace.isChecked()?tr("• الوضع: استبدال قوائم الفصول الحالية (سيُطلب تأكيد حذف إضافي)")
                                       :tr("• الوضع: إضافة إلى قوائم الفصول الحالية"))+"\n"+xlSum;
@@ -5323,9 +5299,9 @@ void importStudentNamesExcel(Uri uri){
                 usedSheets++; if(firstTarget.isEmpty()) firstTarget=target;
             }
             if(usedSheets==0){
-                Toast.makeText(this,tr("لا أسماء للحفظ — حدّد شيتًا واحدًا على الأقل فيه أسماء"),Toast.LENGTH_LONG).show();return;}
+                Toast.makeText(this,tr("لا أسماء للحفظ — حدّد ورقةًا واحدًا على الأقل فيه أسماء"),Toast.LENGTH_LONG).show();return;}
             stuClass=firstTarget;tab=4;showTabInPlace();dlg.dismiss();
-            Toast.makeText(this,tr("استُورد ")+added+tr(" اسمًا من ")+usedSheets+tr(" شيت")
+            Toast.makeText(this,tr("استُورد ")+added+tr(" اسمًا من ")+usedSheets+tr(" ورقة")
                 +(skipped>0?tr(" — وتخطينا ")+skipped+tr(" مكررًا موجودًا أصلًا"):""),Toast.LENGTH_LONG).show();
             };
             importSummaryDialog(xlSummary,doSaveRef[0]);
@@ -5453,10 +5429,10 @@ void importStudentNamesExcel(Uri uri){
     /** دليل استخدام سريع داخل الإعدادات */
     void userGuideDialog(){
         String[][] steps={
-            {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك الجاية وإشراف اليوم. اضغطه للذهاب لمتابعة الطلاب."},
-            {"🙋 أنا مين؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
+            {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم. اضغطه للذهاب لمتابعة الطلاب."},
+            {"🙋 من أنا؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
             {"📅 أسابيع الدراسة","من الإعدادات حدّد الأسبوع الأول والأخير لكل فصل والعطل والإجازات (يدويًا أو بصورة). متابعة الطلاب لا تفتح قبل ذلك."},
-            {"👥 أسماء الطلاب","استورد من كاميرا أو معرض أو PDF أو Excel (شيت لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ."},
+            {"👥 أسماء الطلاب","استورد من كاميرا أو معرض أو PDF أو Excel (ورقة لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ."},
             {"✓× الحضور والغياب","اختر الفصل الدراسي والأسبوع واليوم، واضغط ✓/× أو اسحب البطاقة. من إشعار الحصة اضغط «سجّل حضور الفصل» ليفتح الفصل واليوم جاهزين."},
             {"⭐ انضباط الصف","سلوك ومشاركة وواجب أسبوعيًا من ٥ مع ملاحظة مكتوبة عن كل طالب تظهر في التقارير."},
             {"📝 الاختبارات","كويزان من ٢٠ ونهائي من ٤٠ لكل ميدتيرم. جرّب «إدخال سريع للدرجات» بكيبورد أرقام كبير وزر التالي."},
@@ -6009,17 +5985,22 @@ void importStudentNamesExcel(Uri uri){
             cv.put(MediaStore.Downloads.MIME_TYPE,mime);
             Uri uri=null;
             if(Build.VERSION.SDK_INT>=29){
-                cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/TeacherSchedule");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/schedule");
                 uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
             }
-            if(uri==null){
-                Toast.makeText(this,tr("التصدير يحتاج أندرويد 10 أو أحدث، استخدم التقرير النصي"),Toast.LENGTH_LONG).show();return;}
+            if(uri==null){ // أندرويد 9 وأقدم: مجلد schedule الخارجي الخاص بالتطبيق
+                java.io.File base=getExternalFilesDir(null);
+                java.io.File dir=new java.io.File(base==null?getFilesDir():base,"schedule");
+                if(!dir.exists())dir.mkdirs();
+                java.io.File f=new java.io.File(dir,name);
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){out.write(data);}
+                Toast.makeText(this,tr("حُفظ في مجلد schedule: ")+f.getAbsolutePath(),Toast.LENGTH_LONG).show();return;}
             try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){out.write(data);}
             Intent i=new Intent(Intent.ACTION_SEND);i.setType(mime);
             i.putExtra(Intent.EXTRA_STREAM,uri);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(i,tr(chooser)));
-            Toast.makeText(this,tr("حُفظ في التنزيلات (Download/TeacherSchedule)"),Toast.LENGTH_LONG).show();
+            Toast.makeText(this,tr("حُفظ في التنزيلات (Download/schedule)"),Toast.LENGTH_LONG).show();
         }catch(Exception e){
             Toast.makeText(this,tr("تعذّر تصدير التقرير"),Toast.LENGTH_LONG).show();}
     }

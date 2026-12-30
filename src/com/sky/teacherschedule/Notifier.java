@@ -170,7 +170,7 @@ public class Notifier {
         }
     }
 
-    /** جرس المدرسة عند بداية ونهاية حصص المعلم المحدد في «أنا مين» فقط.
+    /** جرس المدرسة عند بداية ونهاية حصص المعلم المحدد في «من أنا» فقط.
         يُلغى أي جرس قديم أولًا حتى لا يرن لمعلم سابق أو بعد إيقافه. */
     public static void scheduleBell(Context c){
         AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);

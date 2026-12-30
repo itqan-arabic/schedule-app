@@ -7,7 +7,7 @@ import android.provider.MediaStore;
 import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
-/** نسخ احتياطي تلقائي أسبوعي إلى Downloads/Schedule مع الاحتفاظ بأحدث 4 نسخ فقط. */
+/** نسخ احتياطي تلقائي أسبوعي إلى Download/schedule مع الاحتفاظ بأحدث 4 نسخ فقط. */
 public class AutoBackup {
     static final int KEEP=4;
     static final String PREFIX="schedule-auto-backup-";
@@ -33,12 +33,12 @@ public class AutoBackup {
         try{
             cr.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 MediaStore.Downloads.DISPLAY_NAME+"=? AND "+MediaStore.Downloads.RELATIVE_PATH+" LIKE ?",
-                new String[]{name,"Download/Schedule%"});
+                new String[]{name,"Download/schedule%"});
         }catch(Exception ignored){}
         ContentValues cv=new ContentValues();
         cv.put(MediaStore.Downloads.DISPLAY_NAME,name);
         cv.put(MediaStore.Downloads.MIME_TYPE,"application/json");
-        cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/Schedule");
+        cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/schedule");
         cv.put(MediaStore.Downloads.IS_PENDING,1);
         Uri uri=cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
         if(uri==null)return false;
@@ -56,7 +56,7 @@ public class AutoBackup {
             try(Cursor cur=cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     new String[]{MediaStore.Downloads._ID},
                     MediaStore.Downloads.DISPLAY_NAME+" LIKE ? AND "+MediaStore.Downloads.RELATIVE_PATH+" LIKE ?",
-                    new String[]{PREFIX+"%","Download/Schedule%"},
+                    new String[]{PREFIX+"%","Download/schedule%"},
                     MediaStore.Downloads.DATE_ADDED+" DESC")){
                 if(cur!=null)while(cur.moveToNext())ids.add(cur.getLong(0));
             }
@@ -66,11 +66,11 @@ public class AutoBackup {
             }
         }catch(Exception ignored){}
     }
-    /** أندرويد 9 وأقدم: مجلد التطبيق الخارجي Downloads/Schedule دون أذونات إضافية */
+    /** أندرويد 9 وأقدم: مجلد التطبيق الخارجي Download/schedule دون أذونات إضافية */
     static boolean writeLegacy(Context c,String name,byte[] data)throws Exception{
         File base=c.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
         if(base==null)base=c.getFilesDir();
-        File dir=new File(base,"Schedule");
+        File dir=new File(base,"schedule");
         if(!dir.exists()&&!dir.mkdirs())return false;
         try(FileOutputStream out=new FileOutputStream(new File(dir,name))){out.write(data);}
         File[] files=dir.listFiles((d,n)->n.startsWith(PREFIX));

@@ -17,7 +17,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         if(i.hasExtra("bell")){ ringSchoolBell(c,i,nm); Notifier.scheduleAll(c); return; }
         // تنبيه الحصة/الاحتياطي هادئ: رنين خفيف بلا اهتزاز؛ الإشراف والفعاليات بالصوت المختار
         boolean calm=!i.getBooleanExtra("duty",false)&&!i.getBooleanExtra("event",false);
-        String ch=calm?"lesson_calm":"alerts_sound_"+snd;
+        String ch=calm?"lesson_calm_v711":"alerts_sound_v711_"+snd;
         if(Build.VERSION.SDK_INT>=26){
             NotificationChannel nc=new NotificationChannel(ch,
                 Lang.tr(calm?"تنبيه الحصة الهادئ":"تنبيهات الجدول والإشراف"),
@@ -118,13 +118,13 @@ public class AlarmReceiver extends BroadcastReceiver {
     static String todayIso(){
         return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
     }
-    /** جرس مدرسي عند بداية/نهاية حصة المعلم المحدد في «أنا مين» فقط */
+    /** جرس مدرسي عند بداية/نهاية حصة المعلم المحدد في «من أنا» فقط */
     void ringSchoolBell(Context c,Intent i,NotificationManager nm){
         String me=Store.myTeacher(c).trim();
         String teacher=i.getStringExtra("teacher");
         if(!Store.schoolBell(c)||me.isEmpty()||teacher==null||!me.equalsIgnoreCase(teacher.trim()))return;
         int phase=i.getIntExtra("bell",1);
-        String ch="school_bell";
+        String ch="school_bell_v711";
         if(Build.VERSION.SDK_INT>=26){
             NotificationChannel nc=new NotificationChannel(ch,Lang.tr("جرس المدرسة"),NotificationManager.IMPORTANCE_HIGH);
             nc.setSound(null,null);nc.enableVibration(true);

@@ -7,7 +7,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 import java.util.*;
 /** ويدجت «حصتي الآن»: الحصة الحالية مع عدّاد حي لنهايتها + الحصة القادمة.
-    مقصور على المعلم المحدد في «أنا مين» إن اختير، وإلا كل الحصص. */
+    مقصور على المعلم المحدد في «من أنا» إن اختير، وإلا كل الحصص. */
 public class NextLessonWidget extends AppWidgetProvider {
     public void onUpdate(Context c,AppWidgetManager mgr,int[] ids){
         for(int id:ids) mgr.updateAppWidget(id,build(c));

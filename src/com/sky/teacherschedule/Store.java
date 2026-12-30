@@ -367,7 +367,7 @@ public class Store {
     public static void setLangEn(Context c,boolean v){prefs(c).edit().putBoolean("langEn",v).apply();}
     /** تنبيه الحصة هادئ وثابت: قبل الحصة بـ5 دقائق دائمًا */
     public static int lead(Context c){return 5;}
-    /** جرس المدرسة عند بداية ونهاية حصص المعلم المحدد في «أنا مين» */
+    /** جرس المدرسة عند بداية ونهاية حصص المعلم المحدد في «من أنا» */
     public static boolean schoolBell(Context c){return prefs(c).getBoolean("schoolBell",true);}
     public static void setSchoolBell(Context c,boolean v){prefs(c).edit().putBoolean("schoolBell",v).apply();}
     public static int sound(Context c){return prefs(c).getInt("alertSound",0);}
@@ -377,7 +377,7 @@ public class Store {
     /** تنبيه الإشراف ثابت: قبل المهمة بـ10 دقائق دائمًا (بوابة/فسحة/ممرات) */
     public static int dutyLead(Context c){return 10;}
     public static void setDutyLead(Context c,int v){prefs(c).edit().putInt("dutyLead",10).apply();}
-    /** نسخ احتياطي تلقائي أسبوعي إلى Downloads/Schedule */
+    /** نسخ احتياطي تلقائي أسبوعي إلى Download/schedule */
     public static boolean autoBackup(Context c){return false;} // لا حفظ تلقائي أبدًا — النسخ عند طلب المستخدم فقط
     public static void setAutoBackup(Context c,boolean v){prefs(c).edit().putBoolean("autoBackup",v).apply();}
     public static long lastAutoBackup(Context c){return prefs(c).getLong("lastAutoBackup",0);}
