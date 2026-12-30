@@ -564,7 +564,7 @@ public class MainActivity extends Activity {
             fab.animate().alpha(1f).translationY(0).setDuration(350).setStartDelay(120).start();}
             fab.setOnClickListener(v->{haptic(v);
                 if(tab==3)dutyChooser();
-                else if(tab==4)addStudentDialog();
+                else if(tab==4){if(Store.calendarDefined(this))addStudentDialog();else switchTab(5);}
                 else editDialog(null);});
             frame.addView(fab);
         }
@@ -703,6 +703,7 @@ public class MainActivity extends Activity {
                &&(nextExam==null||o.optString("date").compareTo(nextExam.optString("date"))<0))nextExam=o;}
         if(nextExam!=null)hero.addView(tvRaw(tr("📝 أقرب اختبار: ")+nextExam.optString("title")+" — "+nextExam.optString("date"),15,Color.argb(235,255,255,255),true));
         hero.addView(tv(todayCount+" حصة اليوم  •  "+ts.size()+" معلم  •  "+cs.size()+" فصل",15,Color.WHITE,true));
+        hero.addView(tvRaw(weekStatusText(),15,Color.WHITE,true));
         body.addView(hero);
         body.addView(quickSearchCard());
         // 2) أقسام البرنامج
@@ -1233,6 +1234,7 @@ public class MainActivity extends Activity {
         setCard.addView(tvRaw(tr("أسابيع الدراسة المحسوبة: ")+Store.totalWeeks(this)
             +"  •  "+tr("الفصل الأول: ")+shortDate(Store.termStart(this,1))+" – "+shortDate(Store.termEnd(this,1))
             +"  •  "+tr("الفصل الثاني: ")+shortDate(Store.termStart(this,2))+" – "+shortDate(Store.termEnd(this,2)),13,TEAL,true));
+        setCard.addView(tvRaw(weekStatusText(),14,Store.calendarDefined(this)?TEAL:ORANGE,true));
         setCard.addView(tv("🏖 العطل والإجازات",15,C_TEXT,true));
         java.util.List<Store.Holiday> hols=Store.holidays(this);
         if(hols.isEmpty())setCard.addView(tv("لا إجازات محددة بعد",12,C_MUTED,false));
@@ -1295,7 +1297,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 4.8.0",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 4.9.0",15,C_TEXT,true));
         Button updB=primaryBtn(Updater.updateAvailable(this)?"🔄 تحديث التطبيق 🔴":"🔄 تحديث التطبيق",themePrimary());
         updateBtn=updB;
         updB.setLayoutParams(fullW(52));
@@ -3372,9 +3374,42 @@ public class MainActivity extends Activity {
         }
         Store.setOldAttMigrated(this);
     }
+    /** إجمالي أسابيع الدراسة (من بداية الدراسة لنهايتها دون أسابيع الإجازة الكاملة) ونحن في الأسبوع رقم كم */
+    String weekStatusText(){
+        if(!Store.calendarDefined(this))return tr("حدّد أسابيع الفصلين في الإعدادات لفتح قائمة الطلاب");
+        int total=Store.totalWeeks(this);
+        Store.WeekInfo cur=Store.currentWeek(this);
+        if(cur!=null)return tr("📅 نحن في الأسبوع ")+cur.num+tr(" من ")+total+" "+tr("أسبوع دراسة")
+            +"  •  "+termLabel(cur.term)+" — "+tr("الأسبوع ")+cur.termWeek
+            +" ("+shortDate(cur.start)+" – "+shortDate(cur.end)+")";
+        Store.WeekInfo next=Store.nextWeek(this);
+        if(next!=null&&next.num==1)return tr("📅 إجمالي أسابيع الدراسة: ")+total
+            +tr(" — لم تبدأ الدراسة بعد، الأسبوع الأول يبدأ ")+shortDate(next.start);
+        if(next!=null)return tr("📅 إجمالي أسابيع الدراسة: ")+total
+            +tr(" — نحن بين الفصلين/في إجازة، الأسبوع القادم رقم ")+next.num
+            +tr(" يبدأ ")+shortDate(next.start);
+        return tr("📅 إجمالي أسابيع الدراسة: ")+total+tr(" — انتهت أسابيع الدراسة لهذا العام");
+    }
     void showStudentsTab(){
         ScrollView stuScroll=page();
         LinearLayout body=bodyOf(stuScroll);
+        if(!Store.calendarDefined(this)){
+            LinearLayout hero=col();hero.setBackground(grad(Color.rgb(154,52,18),ORANGE));
+            hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
+            hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
+            hero.addView(tv("الطلاب",24,Color.WHITE,true));
+            body.addView(hero);
+            LinearLayout gate=card();
+            gate.addView(tv("⚠️ حدّد أسابيع الدراسة أولًا",19,ORANGE,true));
+            gate.addView(tv("لا يمكن دخول قائمة الطلاب قبل تحديد أسابيع الدراسة: حدّد في الإعدادات الأسبوع الأول والأخير في الفصل الدراسي الأول، والأسبوع الأول والأخير في الفصل الدراسي الثاني، وأيام العطل والإجازات. سيحسب التطبيق عدد أسابيع الدراسة من بداية الدراسة إلى نهايتها (دون أسابيع الإجازة الكاملة) ويخبرك نحن في الأسبوع رقم كم.",15,C_TEXT,false));
+            Button go=primaryBtn("⚙️ الذهاب إلى الإعدادات لتحديد الأسابيع",PURPLE);
+            go.setLayoutParams(fullW(54));go.setSingleLine(false);
+            go.setOnClickListener(v->{haptic(v);switchTab(5);});
+            gate.addView(go);
+            body.addView(gate);
+            return;
+        }
         if(stuDate.isEmpty())stuDate=todayStr();
         if(stuAttWeek<1)stuAttWeek=Store.weekOfDate(this,stuDate);
         if(stuWeek<1)stuWeek=Store.weekOfDate(this,todayStr());
@@ -3391,6 +3426,7 @@ public class MainActivity extends Activity {
         hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
         hero.addView(tv("الطلاب",24,Color.WHITE,true));
         hero.addView(tv("اختر الفصل ثم القسم: الحضور والغياب، أو تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥)، أو درجات الكويز والاختبار النهائي",14,Color.argb(235,255,255,255),false));
+        hero.addView(tvRaw(weekStatusText(),15,Color.WHITE,true));
         body.addView(hero);
         LinearLayout c=card();
         LinearLayout r=rowL();

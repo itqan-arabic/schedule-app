@@ -59,6 +59,19 @@ public class Store {
     public static class WeekInfo{public int num,term,termWeek;public String start="",end="";
         public boolean[] holidayDay=new boolean[5];public String[] holidayName=new String[5];
         public boolean partialHoliday(){for(boolean b:holidayDay)if(b)return true;return false;}}
+    // ===== تخزين مؤقت للتقويم: يمنع إعادة تحليل الإجازات وحساب الأسابيع داخل الحلقات (سبب تهنيج) =====
+    static String calCacheKey=null; static List<WeekInfo> calCacheWeeks=null; static List<Holiday> calCacheHolidays=null;
+    static String calKey(Context c){
+        SharedPreferences pr=prefs(c);
+        return pr.getString("term1Start","")+"|"+pr.getString("term1End","")+"|"
+            +pr.getString("term2Start","")+"|"+pr.getString("term2End","")+"|"
+            +pr.getString("schoolYearStart","")+"|"+pr.getString("holidays","[]");}
+    /** هل حدّد المستخدم أسابيع الفصلين صراحة في الإعدادات؟ (الأربعة تواريخ موجودة وصحيحة ومرتبة) */
+    public static boolean calendarDefined(Context c){
+        String t1s=prefDate(c,"term1Start",""),t1e=prefDate(c,"term1End",""),
+               t2s=prefDate(c,"term2Start",""),t2e=prefDate(c,"term2End","");
+        if(t1s.isEmpty()||t1e.isEmpty()||t2s.isEmpty()||t2e.isEmpty())return false;
+        return t1e.compareTo(t1s)>=0&&t2e.compareTo(t2s)>=0&&t2s.compareTo(t1e)>0;}
     static String prefDate(Context c,String key,String def){
         String v=prefs(c).getString(key,"");
         return v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}")?v:def;}
@@ -94,13 +107,17 @@ public class Store {
         if(v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}"))
             prefs(c).edit().putString(term==1?"term1End":"term2End",v).apply();}
     public static List<Holiday> holidays(Context c){
+        String key=calKey(c);
+        if(key.equals(calCacheKey)&&calCacheHolidays!=null)return new ArrayList<>(calCacheHolidays);
         List<Holiday> out=new ArrayList<>();
         try{JSONArray a=new JSONArray(prefs(c).getString("holidays","[]"));
             for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;
                 Holiday h=new Holiday();h.id=o.optLong("id",i+1);h.name=o.optString("name");
                 h.start=o.optString("start");h.end=o.optString("end",h.start);
                 if(parseDate(h.start)!=null&&parseDate(h.end)!=null)out.add(h);}}catch(Exception ignored){}
-        Collections.sort(out,(x,y)->x.start.compareTo(y.start));return out;}
+        Collections.sort(out,(x,y)->x.start.compareTo(y.start));
+        calCacheKey=key;calCacheHolidays=new ArrayList<>(out);calCacheWeeks=null;
+        return out;}
     public static void saveHolidays(Context c,List<Holiday> list){
         JSONArray a=new JSONArray();
         for(Holiday h:list){JSONObject o=new JSONObject();
@@ -114,6 +131,8 @@ public class Store {
     public static boolean isHoliday(Context c,String date){return !holidayNameOn(c,date).isEmpty();}
     /** أسابيع الدراسة: كل أحد داخل حدود الفصل، وتُستبعد الأسابيع التي كل أيامها إجازة من الترقيم */
     public static List<WeekInfo> weeks(Context c){
+        String key=calKey(c);
+        if(key.equals(calCacheKey)&&calCacheWeeks!=null)return calCacheWeeks;
         List<WeekInfo> out=new ArrayList<>();int num=0;
         for(int term=1;term<=2;term++){
             Calendar cur=parseDate(termStart(c,term));Calendar end=parseDate(termEnd(c,term));
@@ -130,7 +149,19 @@ public class Store {
                 cur.add(Calendar.DAY_OF_YEAR,7);}}
         if(out.isEmpty()){WeekInfo w=new WeekInfo();w.num=1;w.term=1;w.termWeek=1;
             w.start=termStart(c,1);w.end=addDays(w.start,4);out.add(w);}
+        calCacheKey=key;calCacheWeeks=out;
         return out;}
+    /** الأسبوع الدراسي الحالي لتاريخ اليوم، أو null إن لم نكن داخل أسبوع دراسة */
+    public static WeekInfo currentWeek(Context c){
+        String today=fmtDate(Calendar.getInstance());
+        for(WeekInfo w:weeks(c))
+            if(today.compareTo(w.start)>=0&&today.compareTo(addDays(w.start,6))<=0)return w;
+        return null;}
+    /** أقرب أسبوع دراسة قادم بعد اليوم، أو null إن انتهت السنة */
+    public static WeekInfo nextWeek(Context c){
+        String today=fmtDate(Calendar.getInstance());
+        for(WeekInfo w:weeks(c))if(w.start.compareTo(today)>0)return w;
+        return null;}
     public static int totalWeeks(Context c){return weeks(c).size();}
     public static WeekInfo weekInfo(Context c,int week){
         List<WeekInfo> ws=weeks(c);
