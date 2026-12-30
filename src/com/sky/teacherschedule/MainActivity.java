@@ -3316,6 +3316,89 @@ public class MainActivity extends Activity {
             st.put(field,Math.max(0,Math.min(5,v)));}catch(Exception ignored){}
         saveWeekly(rec);
     }
+    /** ملاحظة مكتوبة عن الطالب في أسبوع السلوك والمشاركة والواجب المحدد */
+    String weeklyNote(String name){
+        org.json.JSONObject rec=weeklyRecord(false);
+        org.json.JSONObject sc=rec==null?null:rec.optJSONObject("scores");
+        org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
+        return st==null?"":st.optString("note","");
+    }
+    void weeklyNotePut(String name,String v){
+        org.json.JSONObject rec=weeklyRecord(true);
+        try{org.json.JSONObject sc=rec.optJSONObject("scores");
+            if(sc==null){sc=new org.json.JSONObject();rec.put("scores",sc);}
+            org.json.JSONObject st=sc.optJSONObject(name);
+            if(st==null){st=new org.json.JSONObject();sc.put(name,st);}
+            if(v.isEmpty())st.remove("note");else st.put("note",v);}catch(Exception ignored){}
+        saveWeekly(rec);
+    }
+    /** كل ملاحظات الطالب الأسبوعية: أسبوع -> ملاحظة */
+    java.util.TreeMap<Integer,String> weeklyNotesAll(String name){
+        java.util.TreeMap<Integer,String> out=new java.util.TreeMap<>();
+        org.json.JSONArray a=Store.jsonArray(this,"weeklyGrades");
+        for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
+            if(o==null||!o.optString("class").equals(stuClass))continue;
+            int wk=o.optInt("week",0);if(wk<1||wk>28)continue;
+            org.json.JSONObject sc=o.optJSONObject("scores");
+            org.json.JSONObject st=sc==null?null:sc.optJSONObject(name);
+            String note=st==null?"":st.optString("note","");
+            if(!note.trim().isEmpty())out.put(wk,note.trim());}
+        return out;
+    }
+    /** إضافة ملاحظة للتقرير مع لفّ النص الطويل على أسطر حتى لا يُقص في الصورة */
+    void addReportNote(List<String[]> lines,String prefix,String note){
+        String t=note==null?"":note.trim().replaceAll("\\s+"," ");
+        if(t.isEmpty())return;
+        String full=prefix+t;
+        int max=78;
+        while(full.length()>max){
+            int cut=full.lastIndexOf(' ',max);
+            if(cut<30)cut=max;
+            lines.add(new String[]{full.substring(0,cut).trim(),"0"});
+            full="      "+full.substring(cut).trim();
+        }
+        lines.add(new String[]{full,"0"});
+    }
+    void weeklyNoteDialog(String name,TextView noteTv,Button noteBtn){
+        String existing=weeklyNote(name);
+        LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
+        form.addView(tv("ملاحظة عن الطالب في السلوك والمشاركة والواجب — الأسبوع "+stuWeek,14,C_MUTED,false));
+        EditText note=field(form,"اكتب ملاحظة عن الطالب (مثال: مشاركة ممتازة / لم يحضر الواجب / يحتاج متابعة)",existing);
+        note.setSingleLine(false);note.setMinLines(3);note.setGravity(Gravity.TOP|Gravity.START);
+        AlertDialog.Builder b=new AlertDialog.Builder(this)
+            .setTitle(tr("📝 ملاحظة — ")+name).setView(form)
+            .setPositiveButton(tr("حفظ الملاحظة"),(d,w)->{
+                String v=note.getText().toString().trim();
+                if(v.isEmpty()&&!existing.isEmpty()){
+                    new AlertDialog.Builder(this).setTitle(tr("حذف الملاحظة"))
+                        .setMessage(tr("هل تريد حذف ملاحظة ")+name+tr(" في الأسبوع ")+stuWeek+"؟")
+                        .setPositiveButton(tr("نعم، احذف"),(d2,w2)->{
+                            pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,"");
+                            refreshWeeklyNoteUi(name,noteTv,noteBtn);
+                            Toast.makeText(this,tr("حُذفت الملاحظة"),Toast.LENGTH_SHORT).show();})
+                        .setNegativeButton(tr("إلغاء"),null).show();
+                    return;
+                }
+                pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,v);
+                refreshWeeklyNoteUi(name,noteTv,noteBtn);
+                Toast.makeText(this,tr("حُفظت الملاحظة")+" ✓",Toast.LENGTH_SHORT).show();})
+            .setNegativeButton(tr("إلغاء"),null);
+        if(!existing.isEmpty())b.setNeutralButton(tr("حذف الملاحظة"),(d,w)->{
+            new AlertDialog.Builder(this).setTitle(tr("حذف الملاحظة"))
+                .setMessage(tr("هل تريد حذف ملاحظة ")+name+tr(" في الأسبوع ")+stuWeek+"؟")
+                .setPositiveButton(tr("نعم، احذف"),(d2,w2)->{
+                    pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,"");
+                    refreshWeeklyNoteUi(name,noteTv,noteBtn);
+                    Toast.makeText(this,tr("حُذفت الملاحظة"),Toast.LENGTH_SHORT).show();})
+                .setNegativeButton(tr("إلغاء"),null).show();});
+        b.show();
+    }
+    void refreshWeeklyNoteUi(String name,TextView noteTv,Button noteBtn){
+        String v=weeklyNote(name);
+        if(noteTv!=null){noteTv.setText(v.isEmpty()?"":tr("📝 ملاحظة: ")+v);
+            noteTv.setVisibility(v.isEmpty()?View.GONE:View.VISIBLE);}
+        if(noteBtn!=null)noteBtn.setText(tr(v.isEmpty()?"📝 إضافة ملاحظة عن الطالب":"✏ تعديل الملاحظة"));
+    }
     org.json.JSONObject examRecord(int term,int mid,boolean create){
         org.json.JSONArray a=Store.jsonArray(this,"examGrades");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
@@ -3519,6 +3602,14 @@ public class MainActivity extends Activity {
                 row.addView(minus);row.addView(val);row.addView(plus);
                 card.addView(row);
             }
+            final TextView noteTv=tvRaw("",13,ORANGE,false);
+            noteTv.setPadding(dp(4),dp(6),dp(4),0);
+            card.addView(noteTv);
+            Button noteBtn=ghostBtn("📝 إضافة ملاحظة عن الطالب",ORANGE);
+            noteBtn.setLayoutParams(fullW(46));noteBtn.setSingleLine(false);
+            noteBtn.setOnClickListener(v->{haptic(v);weeklyNoteDialog(name,noteTv,noteBtn);});
+            card.addView(noteBtn);
+            refreshWeeklyNoteUi(name,noteTv,noteBtn);
             wkCards.add(card);wkNames.add(n);
             body.addView(card);
         }
@@ -4214,8 +4305,11 @@ void importStudentNamesExcel(Uri uri){
                 lines.add(new String[]{sb.toString(),"0"});
             }
         }
+        java.util.TreeMap<Integer,String> wnotes=weeklyNotesAll(name);
+        for(java.util.Map.Entry<Integer,String> en:wnotes.entrySet())
+            addReportNote(lines,"      "+tr("📝 ملاحظة الأسبوع ")+en.getKey()+": ",en.getValue());
         String note=recStr(studentRecord(false),"behaviorNotes",name);
-        if(!note.isEmpty())lines.add(new String[]{tr("ملاحظة السلوك: ")+note,"0"});
+        if(!note.isEmpty())addReportNote(lines,"      "+tr("ملاحظة السلوك: "),note);
         // الكويز والاختبار النهائي
         lines.add(new String[]{tr("📝 درجات الكويز والاختبار النهائي"),"1"});
         for(int t=1;t<=2;t++){
@@ -4326,7 +4420,7 @@ void importStudentNamesExcel(Uri uri){
                 ""+wk[1],""+wk[2],
                 examSummaryText(n),
                 examAvgText(n,0),""+wk[0],
-                recStr(rec,"behaviorNotes",n)});
+                weeklyNote(n).isEmpty()?recStr(rec,"behaviorNotes",n):weeklyNote(n)});
         }
         return rows;
     }
@@ -4399,11 +4493,15 @@ void importStudentNamesExcel(Uri uri){
                     if(f>0)avgTxt+="  •  ";
                     avgTxt+=tr(avgLabels[f])+(avg[f]<0?"—":String.format(Locale.US,"%.2f",avg[f]))+"/5";
                 }
-                String note=recStr(studentRecord(false),"behaviorNotes",n);
+                String note=weeklyNote(n);
+                String legacy=recStr(studentRecord(false),"behaviorNotes",n);
                 lines.add(new String[]{i+". "+n+"  |  "+tr("سلوك ")+wk[0]+"/5"
                     +"  •  "+tr("مشاركة ")+wk[1]+"/5"+"  •  "+tr("واجب ")+wk[2]+"/5"
                     +"  |  "+tr("المجموع ")+(wk[0]+wk[1]+wk[2])+"/15","0"});
-                lines.add(new String[]{"      "+avgTxt+(note.isEmpty()?"":"  •  "+tr("ملاحظة السلوك: ")+note),"0"});
+                lines.add(new String[]{"      "+avgTxt,"0"});
+                addReportNote(lines,"      "+tr("📝 ملاحظة الأسبوع ")+stuWeek+": ",note);
+                if(!legacy.isEmpty()&&!legacy.equals(note))
+                    addReportNote(lines,"      "+tr("ملاحظة السلوك: "),legacy);
             }
         }else{
             lines.add(new String[]{tr("الكويز من 20 والاختبار النهائي من 40 — T1M1: كويز١/كويز٢/نهائي"),"1"});
@@ -4476,14 +4574,15 @@ void importStudentNamesExcel(Uri uri){
                   .append(all>0?String.format(Locale.US,"%.1f%%",100.0*tot[0]/all):"").append("\n");}
         }else if(section==1){
             sb.append("Class,").append(stuClass).append(",Weekly grades week,").append(stuWeek).append("\n");
-            sb.append("No,Name,Behavior /5,Participation /5,Homework /5,Total /15,Behavior avg,Participation avg,Homework avg,Behavior note\n");
+            sb.append("No,Name,Behavior /5,Participation /5,Homework /5,Total /15,Behavior avg,Participation avg,Homework avg,Weekly note\n");
             int i=0;
             for(String n:students){i++;int[] wk=weeklyScores(n);double[] avg=weeklyAverages(n);
                 sb.append(i).append(",\"").append(n.replace("\"","\"\"")).append("\",")
                   .append(wk[0]).append(",").append(wk[1]).append(",").append(wk[2]).append(",")
                   .append(wk[0]+wk[1]+wk[2]);
                 for(int f=0;f<3;f++)sb.append(",").append(avg[f]<0?"":String.format(Locale.US,"%.2f",avg[f]));
-                sb.append(",\"").append(recStr(studentRecord(false),"behaviorNotes",n).replace("\"","\"\"")).append("\"\n");}
+                String csvNote=weeklyNote(n).isEmpty()?recStr(studentRecord(false),"behaviorNotes",n):weeklyNote(n);
+                sb.append(",\"").append(csvNote.replace("\"","\"\"")).append("\"\n");}
         }else{
             sb.append("Class,").append(stuClass).append("\n");
             sb.append("No,Name,T1M1 Q1/20,T1M1 Q2/20,T1M1 Final/40,T1M2 Q1/20,T1M2 Q2/20,T1M2 Final/40,T2M1 Q1/20,T2M1 Q2/20,T2M1 Final/40,T2M2 Q1/20,T2M2 Q2/20,T2M2 Final/40,Term 1 avg,Term 2 avg,Year avg\n");
@@ -4681,7 +4780,7 @@ void importStudentNamesExcel(Uri uri){
     void exportStudentCsv(){
         StringBuilder sb=new StringBuilder("\uFEFF");
         sb.append("Attendance week,").append(stuAttWeek).append(",Weekly grades week,").append(stuWeek).append("\n");
-        sb.append("No,Name,Attendance,Weekly participation /5,Weekly homework /5,Exams Q1/20 Q2/20 Final/40 (T1M1 ...),Year average,Weekly behavior /5,Behavior note\n");
+        sb.append("No,Name,Attendance,Weekly participation /5,Weekly homework /5,Exams Q1/20 Q2/20 Final/40 (T1M1 ...),Year average,Weekly behavior /5,Weekly note\n");
         for(String[] r:studentReportRows()){
             sb.append(r[0]).append(",\"").append(r[1].replace("\"","\"\"")).append("\",")
               .append(r[2]).append(",").append(r[3]).append(",").append(r[4]).append(",")
