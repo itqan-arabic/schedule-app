@@ -23,6 +23,20 @@ public class Lang {
         return s;
     }
     static final String[][] DICT={
+        {"Schedule — إصدار 4.7.0","Schedule — version 4.7.0"},
+        {"📋 تقرير انضباط الصف","📋 Class Discipline Report"},
+        {"⭐ تقرير انضباط الصف","⭐ Class Discipline Report"},
+        {"اختر الفصل ثم القسم: الحضور والغياب، أو تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥)، أو درجات الكويز والاختبار النهائي","Choose a class, then a section: attendance, Class Discipline Report (weekly behavior/participation/homework out of 5), or quiz and final exam grades"},
+        {"⭐ تقرير انضباط الصف — درجات الأسبوع من ٥: السلوك والمشاركة والواجب","⭐ Class Discipline Report — weekly grades out of 5: behavior, participation, homework"},
+        {"بداية العام الدراسي: ","School year start: "},
+        {"📅 بداية العام الدراسي (التقويم الميلادي)","📅 School year start (Gregorian calendar)"},
+        {"منها تُحسب أسابيع الحضور وتقرير انضباط الصف: ٢٨ أسبوعًا، كل أسبوع الأحد–الخميس بتواريخه.","Attendance and Class Discipline weeks are counted from it: 28 weeks, each Sunday–Thursday with its dates."},
+        {"إجمالي السنة: ✓ حاضر: ","Year total: ✓ Present: "},
+        {"أيام الغياب في السنة: ","Absent days this year: "},
+        {"درجات هذا الأسبوع من ٥ (السلوك والمشاركة والواجب)، والمتوسطات عبر أسابيع العام الدراسي المسجلة","This week's grades out of 5 (behavior, participation, homework), averages across recorded school-year weeks"},
+        {"✓× الحضور والغياب حسب التقويم السنوي (٢٨ أسبوعًا، الأحد–الخميس)","✓× Attendance by annual calendar (28 weeks, Sunday–Thursday)"},
+        {"⭐ تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥ — ٢٨ أسبوعًا بالتقويم الميلادي)","⭐ Class Discipline Report (behavior, participation & homework weekly out of 5 — 28 Gregorian-calendar weeks)"},
+        {"لا حضور مسجل بعد","No attendance recorded yet"},
         {"Schedule — إصدار 4.6.0","Schedule — version 4.6.0"},
         {"لا يوجد حفظ تلقائي: لا تُحفظ أي نسخة إلا عندما تضغط زر الحفظ بنفسك. بياناتك داخل التطبيق لا تُحذف إلا بتأكيد منك.","No automatic saving: no backup is saved unless you press the save button yourself. Your in-app data is never deleted without your confirmation."},
         {"💾 حفظ نسخة الآن في Downloads/Schedule","💾 Save a backup now to Downloads/Schedule"},

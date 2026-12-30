@@ -117,11 +117,10 @@ public class WidgetCommon {
         org.json.JSONArray a=Store.jsonArray(c,"studentRecords");
         for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);
             if(o!=null&&o.optString("class").equals(cls)&&o.optString("subject").isEmpty()
-               &&(o.optInt("week",0)==Store.attWeek(c)
-                  ||(!o.has("week")&&Store.attWeek(c)==1&&o.optString("date").equals(date)))) return o;}
+               &&o.optString("date").equals(date)) return o;}
         if(!create) return null;
         org.json.JSONObject o=new org.json.JSONObject();
-        try{o.put("id",System.currentTimeMillis());o.put("date",date);o.put("week",Store.attWeek(c));o.put("class",cls);
+        try{o.put("id",System.currentTimeMillis());o.put("date",date);o.put("week",Store.weekOfDate(c,date));o.put("class",cls);
             o.put("subject","");o.put("marks",new org.json.JSONObject());
             o.put("participation",new org.json.JSONObject());o.put("homework",new org.json.JSONObject());}
         catch(Exception ignored){}

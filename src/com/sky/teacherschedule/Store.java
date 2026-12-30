@@ -54,6 +54,44 @@ public class Store {
     public static void setFontScaleEn(Context c,int v){
         prefs(c).edit().putInt("fontScaleEn",Math.max(70,Math.min(150,v))).apply();}
     public static int attWeek(Context c){return Math.max(1,Math.min(28,prefs(c).getInt("attWeek",1)));}
+    // ===== التقويم السنوي الميلادي للعام الدراسي: ٢٨ أسبوعًا، كل أسبوع الأحد–الخميس =====
+    /** بداية العام الدراسي (أحد) yyyy-MM-dd؛ الافتراضي: الأحد قبل ١ سبتمبر من عام الدراسة الحالي */
+    public static String schoolYearStart(Context c){
+        String v=prefs(c).getString("schoolYearStart","");
+        if(v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}"))return v;
+        Calendar now=Calendar.getInstance();
+        int y=now.get(Calendar.MONTH)>=6?now.get(Calendar.YEAR):now.get(Calendar.YEAR)-1;
+        Calendar cal=Calendar.getInstance();cal.clear();cal.set(y,Calendar.SEPTEMBER,1);
+        while(cal.get(Calendar.DAY_OF_WEEK)!=Calendar.SUNDAY)cal.add(Calendar.DAY_OF_YEAR,-1);
+        return fmtDate(cal);
+    }
+    public static void setSchoolYearStart(Context c,String v){
+        if(v!=null&&v.matches("\\d{4}-\\d{2}-\\d{2}"))
+            prefs(c).edit().putString("schoolYearStart",v).apply();}
+    public static Calendar parseDate(String s){
+        if(s==null)return null;
+        String[] p=s.split("-");if(p.length!=3)return null;
+        try{Calendar cal=Calendar.getInstance();cal.clear();
+            cal.set(Integer.parseInt(p[0]),Integer.parseInt(p[1])-1,Integer.parseInt(p[2]));
+            return cal;}catch(Exception e){return null;}
+    }
+    public static String fmtDate(Calendar cal){
+        return String.format(Locale.US,"%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));}
+    /** تاريخ يوم دراسي: الأسبوع ١–٢٨، اليوم ٠=الأحد … ٤=الخميس */
+    public static String weekDayDate(Context c,int week,int day){
+        Calendar cal=parseDate(schoolYearStart(c));
+        if(cal==null)cal=Calendar.getInstance();
+        cal.add(Calendar.DAY_OF_YEAR,(Math.max(1,Math.min(28,week))-1)*7+Math.max(0,Math.min(4,day)));
+        return fmtDate(cal);
+    }
+    /** رقم الأسبوع الدراسي لتاريخ ميلادي، مقيدًا ١–٢٨ */
+    public static int weekOfDate(Context c,String date){
+        Calendar start=parseDate(schoolYearStart(c)),d=parseDate(date);
+        if(start==null||d==null)return attWeek(c);
+        long diff=(d.getTimeInMillis()-start.getTimeInMillis())/86400000L;
+        return (int)Math.max(1,Math.min(28,diff/7+1));
+    }
     public static void setAttWeek(Context c,int v){prefs(c).edit().putInt("attWeek",Math.max(1,Math.min(28,v))).apply();}
     public static boolean oldAttMigrated(Context c){return prefs(c).getBoolean("oldAttMigrated",false);}
     public static void setOldAttMigrated(Context c){prefs(c).edit().putBoolean("oldAttMigrated",true).apply();}
@@ -84,7 +122,7 @@ public class Store {
             s.put("dark",dark(c));s.put("langEn",langEn(c));
             s.put("myTeacher",myTeacher(c));s.put("appIcon",appIcon(c));s.put("autoMute",autoMute(c));
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
-            s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));
+            s.put("fontScaleAr",fontScaleAr(c));s.put("fontScaleEn",fontScaleEn(c));s.put("attWeek",attWeek(c));s.put("schoolYearStart",schoolYearStart(c));
             root.put("settings",s);
             return root.toString(2);
         }catch(Exception e){return "{}";}
@@ -123,6 +161,7 @@ public class Store {
                 if(s.has("fontScaleAr"))ed.putInt("fontScaleAr",Math.max(70,Math.min(150,s.optInt("fontScaleAr",100))));
                 if(s.has("fontScaleEn"))ed.putInt("fontScaleEn",Math.max(70,Math.min(150,s.optInt("fontScaleEn",100))));
                 if(s.has("attWeek"))ed.putInt("attWeek",Math.max(1,Math.min(28,s.optInt("attWeek",1))));
+                if(s.has("schoolYearStart"))ed.putString("schoolYearStart",s.optString("schoolYearStart",""));
             }
             ed.apply();
             return entries.length();
