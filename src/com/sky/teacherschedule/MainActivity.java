@@ -52,7 +52,8 @@ public class MainActivity extends Activity {
         CYAN=Color.rgb(6,182,212), PINK=Color.rgb(236,72,153), GOLD=Color.rgb(245,158,11);
     List<Store.Entry> entries=new ArrayList<>();
     FrameLayout content; LinearLayout navBar; TextView headerSub;
-    LinearLayout stuActionBar; AlertDialog searchDialog; EditText globalSearchInput, stuSearchInput;
+    Button stuActionsBtn; String stuActionLabel=""; Button[] stuActionBtns=null;
+    AlertDialog searchDialog; EditText globalSearchInput, stuSearchInput;
     LinearLayout todayBar; TextView todayBarText;
     // ألوان حالة موحدة في كل الشاشات والتقارير: أخضر جيد، أصفر تنبيه، أحمر ضعيف/غائب
     static final int STATUS_GOOD=GREEN, STATUS_WARN=ORANGE, STATUS_BAD=RED;
@@ -553,6 +554,20 @@ public class MainActivity extends Activity {
         headerSub=tv("",13,Color.argb(225,255,255,255),false);
         titles.addView(headerSub);
         header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+        // زر إجراءات القسم المدمج في الشريط العلوي (حضور/انضباط/اختبارات فقط):
+        // بديل صغير عن الشريط السفلي الكبير، يفتح قائمة بكل إجراءات القسم
+        stuActionsBtn=new Button(this);
+        stuActionsBtn.setText("⚡");stuActionsBtn.setTextColor(Color.WHITE);stuActionsBtn.setTextSize(17);
+        stuActionsBtn.setTypeface(null,Typeface.BOLD);
+        stuActionsBtn.setBackground(round(Color.argb(60,255,255,255),14));stuActionsBtn.setAllCaps(false);
+        stuActionsBtn.setPadding(0,0,0,0);
+        stuActionsBtn.setContentDescription(tr("إجراءات القسم"));
+        LinearLayout.LayoutParams abp=new LinearLayout.LayoutParams(dp(46),dp(44));
+        abp.setMarginEnd(dp(6));stuActionsBtn.setLayoutParams(abp);
+        stuActionsBtn.setVisibility(View.GONE);
+        stuActionsBtn.setOnClickListener(v->{haptic(v);
+            if(stuActionBtns!=null&&stuActionBtns.length>0)stuMoreDialog(stuActionLabel,stuActionBtns,0);});
+        header.addView(stuActionsBtn);
         // زر بحث شامل أيقوني في الشريط العلوي يفتح البحث دون أخذ مساحة من الرئيسية
         Button searchBtn=new Button(this);
         searchBtn.setText("🔍");searchBtn.setTextColor(Color.WHITE);searchBtn.setTextSize(16);
@@ -596,12 +611,6 @@ public class MainActivity extends Activity {
         root.addView(todayBar);
         content=new FrameLayout(this);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
-        // شريط إجراءات لاصق لمتابعة الطلاب: خارج منطقة التمرير فيبقى ظاهرًا دائمًا
-        stuActionBar=col();stuActionBar.setLayoutDirection(dir());
-        stuActionBar.setBackgroundColor(Color.TRANSPARENT);
-        stuActionBar.setPadding(dp(12),dp(4),dp(12),dp(2));
-        stuActionBar.setVisibility(View.GONE);
-        root.addView(stuActionBar);
         // التنقل السفلي: قائمتان منفصلتان بوضوح
         navBar=rowL();navBar.setElevation(dp(16));
         navBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -789,60 +798,19 @@ public class MainActivity extends Activity {
         };
         step[0].run();
     }
-    /** إخفاء شريط إجراءات متابعة الطلاب اللاصق */
+    /** إخفاء زر إجراءات القسم العلوي وإلغاء إجراءاته المسجلة */
     void hideStuActionBar(){
         stuBuildToken++;
-        if(stuActionBar!=null){stuActionBar.setVisibility(View.GONE);stuActionBar.removeAllViews();}
-        stuStickyText=null;
+        stuActionBtns=null;stuActionLabel="";stuStickyText=null;
+        if(stuActionsBtn!=null)stuActionsBtn.setVisibility(View.GONE);
     }
-    /** شريط سفلي مبسّط: إجراءان أساسيان كبيران فقط + «المزيد» لبقية الإجراءات في قائمة كبيرة */
+    /** تسجيل إجراءات القسم الحالي لزر ⚡ المدمج في الشريط العلوي — بلا أي شريط سفلي */
     void setStuActionBar(String label,Button[] btns){
-        if(stuActionBar==null)return;
-        stuActionBar.removeAllViews();
-        LinearLayout dock=col();dock.setLayoutDirection(dir());
-        GradientDrawable dockBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            dark?new int[]{Color.rgb(10,38,34),Color.rgb(17,32,58)}
-                :new int[]{Color.rgb(236,253,245),Color.rgb(239,246,255)});
-        dockBg.setCornerRadius(dp(24));dockBg.setStroke(dp(1),dark?Color.rgb(45,90,90):C_LINE);
-        dock.setBackground(dockBg);dock.setElevation(dp(16));
-        dock.setPadding(dp(12),dp(7),dp(12),dp(9));
-        LinearLayout head=rowL();head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(tvRaw("●",10,accentText(GREEN),true));
-        stuStickyText=tvRaw(label,13,C_TEXT,true);
-        stuStickyText.setSingleLine(true);
-        stuStickyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        stuStickyText.setPaddingRelative(dp(6),0,0,0);
-        head.addView(stuStickyText,new LinearLayout.LayoutParams(0,-2,1));
-        head.addView(tvRaw(tr("إجراء سريع"),11,C_MUTED,true));
-        dock.addView(head);
-        LinearLayout row=rowL();row.setPadding(0,dp(6),0,0);row.setGravity(Gravity.CENTER_VERTICAL);
-        int shown=Math.min(2,btns.length);
-        for(int i=0;i<shown;i++){
-            Button b=btns[i];
-            String txt=b.getText()==null?"":b.getText().toString().trim();
-            int col=b.getTag() instanceof Integer?(Integer)b.getTag():GREEN;
-            Button nb=i==0?primaryBtn(txt,col):ghostBtn(txt,col);
-            nb.setSingleLine(false);nb.setEllipsize(null);nb.setTextSize(15*fontScale);
-            nb.setContentDescription(txt);
-            nb.setOnClickListener(v->{haptic(v);b.performClick();});
-            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(62),i==0?1.55f:1.15f);
-            tp.setMargins(dp(4),dp(2),dp(4),dp(2));nb.setLayoutParams(tp);
-            row.addView(nb);
-        }
-        if(btns.length>shown){
-            Button more=ghostBtn("⋯\n"+tr("المزيد"),PURPLE);
-            more.setSingleLine(false);more.setTextSize(13*fontScale);more.setLineSpacing(0,0.95f);
-            more.setContentDescription(tr("المزيد من الإجراءات"));
-            more.setOnClickListener(v->{haptic(v);stuMoreDialog(label,btns,shown);});
-            LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(74),dp(62));
-            mp.setMargins(dp(4),dp(2),dp(4),dp(2));more.setLayoutParams(mp);
-            row.addView(more);
-        }
-        dock.addView(row);
-        stuActionBar.addView(dock);
-        stuActionBar.setVisibility(View.VISIBLE);
+        stuActionLabel=label;stuActionBtns=btns;
+        if(stuActionsBtn!=null)stuActionsBtn.setVisibility(
+            btns!=null&&btns.length>0?View.VISIBLE:View.GONE);
     }
-    /** قائمة «المزيد»: إجراءات ثانوية كبيرة وواضحة بدل ازدحام الشريط السفلي */
+    /** قائمة إجراءات القسم من زر ⚡ العلوي: كل الإجراءات كبيرة وواضحة دون شريط سفلي */
     void stuMoreDialog(String label,Button[] btns,int from){
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(6),dp(4),dp(6),dp(4));
         box.addView(tvRaw(label,14,C_MUTED,true));
@@ -860,7 +828,7 @@ public class MainActivity extends Activity {
             b.setOnClickListener(v->{haptic(v);if(holder[0]!=null)holder[0].dismiss();src.performClick();});
             box.addView(b);
         }
-        holder[0]=dlgBuilder().setTitle(tr("⋯ المزيد من الإجراءات")).setView(box)
+        holder[0]=dlgBuilder().setTitle(tr("⚡ إجراءات القسم")).setView(box)
             .setNegativeButton(tr("إغلاق"),null).create();
         holder[0].show();
     }
@@ -4173,9 +4141,8 @@ public class MainActivity extends Activity {
             +"  •  "+tr("✓ حاضر ")+present+"  •  "+tr("× غائب ")+absent
             +"  •  "+tr("— غير مسجل ")+notRec;
         stuSummaryText.setText(sumTxt);
-        if(stuStickyText!=null)stuStickyText.setText(
-            stuClass+"  •  "+tr("سُجّل ")+recorded+tr(" من ")+stuStudentsCache.size()
-            +"  •  ✓ "+present+"  •  × "+absent+"  •  — "+notRec);
+        stuActionLabel=stuClass+"  •  "+tr("سُجّل ")+recorded+tr(" من ")+stuStudentsCache.size()
+            +"  •  ✓ "+present+"  •  × "+absent+"  •  — "+notRec;
         int tot=Math.max(1,stuStudentsCache.size());
         if(stuBarsBox.getChildCount()!=3){
             stuBarsBox.removeAllViews();
@@ -4496,7 +4463,7 @@ public class MainActivity extends Activity {
             bannerBox.addView(repeatedAbsenceBanner(students));
             ticker.removeCallbacks(attStatsRun);ticker.postDelayed(attStatsRun,60);
         },180);
-        // شريط إجراءات لاصق خارج التمرير: عدّاد التسجيل + الكل حاضر/الغائبون/التقرير/البحث
+        // إجراءات القسم في زر ⚡ بالشريط العلوي: الكل حاضر/الغائبون/التقرير/البحث/التراجع
         final Button barAbsent=stuBarBtn(stuAbsentOnly?"الكل":"× الغائبون فقط",RED,()->{
             stuAbsentOnly=!stuAbsentOnly;applyStuFilterSort();showTabInPlace();});
         setStuActionBar(stuClass,new Button[]{
@@ -4825,7 +4792,7 @@ public class MainActivity extends Activity {
         head.addView(weekSelector(false,PURPLE));
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
-        head.addView(tv("اضغط بطاقة الطالب لفتح السلوك والمشاركة والواجب وملاحظة المعلم. الإجراءات السريعة في الشريط السفلي.",12,C_MUTED,false));
+        head.addView(tv("اضغط بطاقة الطالب لفتح السلوك والمشاركة والواجب وملاحظة المعلم. الإجراءات السريعة من زر ⚡ في الشريط العلوي.",12,C_MUTED,false));
         EditText wkSearch=input("🔍 بحث عن طالب");head.addView(wkSearch);stuSearchInput=wkSearch;
         setStuActionBar(stuClass+"  •  "+tr("⭐ تقرير انضباط الصف"),new Button[]{
             stuBarBtn("⭐ الكل ٥/٥",PURPLE,()->bulkWeeklyAll5(students)),
@@ -4926,7 +4893,7 @@ public class MainActivity extends Activity {
         head.addView(tv("درجة كل كويز من ٢٠، ودرجة الاختبار النهائي من ٤٠",14,accentText(TEAL),true));
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
-        head.addView(tv("اضغط بطاقة الطالب لإدخال درجاته، أو استخدم «إدخال سريع» في الشريط السفلي لإدخال درجات الفصل بالتسلسل.",12,C_MUTED,false));
+        head.addView(tv("اضغط بطاقة الطالب لإدخال درجاته، أو استخدم «إدخال سريع» من زر ⚡ في الشريط العلوي لإدخال درجات الفصل بالتسلسل.",12,C_MUTED,false));
         EditText exSearch=input("🔍 بحث عن طالب");head.addView(exSearch);stuSearchInput=exSearch;
         setStuActionBar(stuClass+"  •  "+tr("📝 درجات الاختبارات"),new Button[]{
             stuBarBtn("⌨️ إدخال سريع",BLUE,()->quickGradeDialog(students)),
