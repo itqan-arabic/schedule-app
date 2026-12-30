@@ -2628,7 +2628,7 @@ public class MainActivity extends Activity {
                     List<List<AscParser.Word>> pages;
                     try(InputStream in=getContentResolver().openInputStream(uri)){pages=PdfText.extract(in);}
                     for(List<AscParser.Word> page:pages) found.addAll(DutyParser.parse(page));
-                    if(found.isEmpty()){
+                    if(found.size()<3){
                         android.os.ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"r");
                         android.graphics.pdf.PdfRenderer renderer=new android.graphics.pdf.PdfRenderer(fd);
                         for(int i=0;i<renderer.getPageCount();i++){
@@ -2637,7 +2637,12 @@ public class MainActivity extends Activity {
                             bmp.eraseColor(Color.WHITE);
                             pg.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
                             pg.close();
-                            found.addAll(DutyParser.parse(OcrEngine.recognizeWordsStrips(this,bmp,"eng")));
+                            for(Store.Duty d:DutyParser.parse(OcrEngine.recognizeWordsStrips(this,bmp,"eng"))){
+                                boolean dup=false;
+                                for(Store.Duty e:found) if(e.date.equals(d.date)
+                                    ||e.teacher.equalsIgnoreCase(d.teacher)) dup=true;
+                                if(!dup) found.add(d);
+                            }
                         }
                         renderer.close(); fd.close();
                     }
@@ -2647,7 +2652,8 @@ public class MainActivity extends Activity {
                     found=DutyParser.parseText(OcrEngine.recognizeDutyText(this,bmp));
                     for(Store.Duty d:DutyParser.parse(OcrEngine.recognizeWordsStrips(this,bmp,"eng"))){
                         boolean dup=false;
-                        for(Store.Duty e:found) if(e.date.equals(d.date)) dup=true;
+                        for(Store.Duty e:found) if(e.date.equals(d.date)
+                            ||e.teacher.equalsIgnoreCase(d.teacher)) dup=true;
                         if(!dup) found.add(d);
                     }
                 }
@@ -2698,8 +2704,20 @@ public class MainActivity extends Activity {
                     EditText date=field(form,"التاريخ (yyyy-MM-dd)",d.date);
                     dlgBuilder().setTitle(tr("تعديل مهمة الإشراف")).setView(form)
                         .setPositiveButton(tr("حفظ"),(d2,w2)->{
+                            String nd=date.getText().toString().trim();
+                            java.util.Calendar dc=java.util.Calendar.getInstance(Locale.US);
+                            dc.setLenient(false);
+                            try{
+                                String[] pp=nd.split("-");
+                                dc.set(Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2]));
+                                dc.getTime();
+                            }catch(Exception ex){
+                                Toast.makeText(this,tr("تاريخ غير صحيح، اكتبه بصيغة yyyy-MM-dd"),Toast.LENGTH_LONG).show();
+                                return;
+                            }
                             d.teacher=teacher.getText().toString().trim();
-                            d.date=date.getText().toString().trim();
+                            d.date=nd;
+                            d.dayName=new java.text.SimpleDateFormat("EEEE",Locale.US).format(dc.getTime());
                             renderRef[0].run();
                         }).setNegativeButton(tr("إلغاء"),null).show();
                 });

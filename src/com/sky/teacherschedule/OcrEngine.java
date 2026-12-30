@@ -130,6 +130,8 @@ public class OcrEngine {
             if(!api.init(ctx.getFilesDir().getAbsolutePath(),"eng"))
                 throw new Exception("تعذّرت تهيئة محرك القراءة");
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK);
+            api.setVariable("tessedit_char_whitelist",
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-/.()#:");
             api.setImage(clean);
             String text=api.getUTF8Text();
             return text==null?"":text;

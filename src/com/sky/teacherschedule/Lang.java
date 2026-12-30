@@ -289,6 +289,7 @@ public class Lang {
         {"معاينة التقويم الأكاديمي من الصورة","Academic calendar preview from image"},
         {"حفظ التقويم","Save calendar"},
         {"تاريخ غير صحيح: ","Invalid date: "},
+        {"تاريخ غير صحيح، اكتبه بصيغة yyyy-MM-dd","Invalid date, use yyyy-MM-dd format"},
         {"أسبوع الدراسة ","study week "},
         {"فيه أيام إجازة","includes holiday days"},
         {"هذا اليوم إجازة: ","This day is a holiday: "},
