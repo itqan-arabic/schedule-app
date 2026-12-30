@@ -16,7 +16,21 @@ public class Notifier {
             else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
         }catch(Exception ex){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);}
     }
+    static void cancelPi(Context c,int code){try{AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        Intent i=new Intent(c,AlarmReceiver.class);
+        am.cancel(PendingIntent.getBroadcast(c,code,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));}catch(Exception ignored){}}
+    /** إلغاء كل المنبهات المعروفة قبل إعادة الجدولة حتى لا تبقى تنبيهات محذوفة/موقوفة */
+    static void cancelAllKnown(Context c){
+        for(Store.Entry e:Store.load(c)){cancelPi(c,(int)(e.id%100000000));
+            cancelPi(c,(int)((e.id^0x9a7e)%100000000));cancelPi(c,(int)((e.id^0x9a7e^1)%100000000));
+            cancelPi(c,(int)((e.id^0xbe11^1)%100000000));cancelPi(c,(int)((e.id^0xbe11^2)%100000000));}
+        for(Store.Duty d:Store.loadDuties(c))for(int ph=1;ph<=3;ph++)cancelPi(c,(int)((d.id*10+ph)%100000000));
+        for(Store.Cover v:Store.loadCovers(c))cancelPi(c,(int)((v.id^0x5eed)%100000000));
+        org.json.JSONArray a=Store.jsonArray(c,"events");
+        for(int k=0;k<a.length();k++){org.json.JSONObject o=a.optJSONObject(k);if(o!=null)cancelPi(c,(int)((o.optLong("id")^0xe7e7)%100000000));}
+    }
     public static void scheduleAll(Context c){
+        cancelAllKnown(c);
         scheduleAutoBackup(c);
         scheduleWidgetTick(c);
         scheduleDuties(c);
@@ -34,7 +48,7 @@ public class Notifier {
             i.putExtra("id",e.id);i.putExtra("teacher",e.teacher);i.putExtra("subject",e.subject);
             i.putExtra("classes",e.classes);i.putExtra("start",e.start);i.putExtra("lead",lead);
             PendingIntent pi=PendingIntent.getBroadcast(c,(int)(e.id%100000000),i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-            long when=next(e.day,e.start,lead);
+            long when=next(c,e.day,e.start,lead);
             try{
                 if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms())
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
@@ -151,7 +165,7 @@ public class Notifier {
                 i.putExtra("mute",phase==0?1:0);i.putExtra("id",e.id);
                 PendingIntent pi=PendingIntent.getBroadcast(c,(int)((e.id^0x9a7e^phase)%100000000),i,
                     PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-                setAlarm(c,next(e.day,phase==0?e.start:e.end,0),pi);
+                setAlarm(c,next(c,e.day,phase==0?e.start:e.end,0),pi);
             }
         }
     }
@@ -172,11 +186,11 @@ public class Notifier {
                     PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
                 am.cancel(pi);
                 if(on&&me.equalsIgnoreCase(e.teacher==null?"":e.teacher.trim()))
-                    setAlarm(c,next(e.day,phase==1?e.start:e.end,0),pi);
+                    setAlarm(c,next(c,e.day,phase==1?e.start:e.end,0),pi);
             }
         }
     }
-    static long next(int day,int startMin,int lead){
+    static long next(Context c,int day,int startMin,int lead){
         // day 0=Sunday .. 4=Thursday ; Calendar SUNDAY=1
         Calendar cal=Calendar.getInstance();
         cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0);
@@ -187,6 +201,14 @@ public class Notifier {
         cal.set(Calendar.HOUR_OF_DAY,startMin/60);cal.set(Calendar.MINUTE,startMin%60);
         cal.add(Calendar.MINUTE,-lead);
         if(cal.getTimeInMillis()<=System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR,7);
+        // تخطي الإجازات وأيام خارج الفصلين عند تحديد التقويم
+        for(int guard=0;guard<60;guard++){
+            String ds=String.format(java.util.Locale.US,"%04d-%02d-%02d",cal.get(Calendar.YEAR),cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));
+            boolean hol=!Store.holidayNameOn(c,ds).isEmpty();
+            boolean outside=Store.calendarDefined(c)&&!((ds.compareTo(Store.termStart(c,1))>=0&&ds.compareTo(Store.termEnd(c,1))<=0)||(ds.compareTo(Store.termStart(c,2))>=0&&ds.compareTo(Store.termEnd(c,2))<=0));
+            if(!hol&&!outside)break;
+            cal.add(Calendar.DAY_OF_YEAR,7);
+        }
         return cal.getTimeInMillis();
     }
     public static void cancel(Context c,long id){

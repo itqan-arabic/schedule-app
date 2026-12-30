@@ -223,12 +223,13 @@ public class Store {
             JSONArray hol=new JSONArray();for(Holiday h:holidays(c)){JSONObject ho=new JSONObject();ho.put("id",h.id);ho.put("name",h.name);ho.put("start",h.start);ho.put("end",h.end);ho.put("kind",h.kind);hol.put(ho);}s.put("holidays",hol);
             root.put("settings",s);
             return root.toString(2);
-        }catch(Exception e){return "{}";}
+        }catch(Exception e){return null;}
     }
     /** استعادة نسخة احتياطية؛ ترجع عدد الحصص أو -1 عند الفشل */
     public static int importJson(Context c,String json){
         try{
             JSONObject root=new JSONObject(json);
+            if(root.has("app")&&!"teacher-schedule".equals(root.optString("app")))return -1;
             JSONArray entries=root.getJSONArray("entries");
             SharedPreferences.Editor ed=prefs(c).edit();
             ed.putString("entries",entries.toString());
@@ -239,7 +240,7 @@ public class Store {
             if(root.has("studentRecords"))ed.putString("studentRecords",root.getJSONArray("studentRecords").toString());
             if(root.has("grades"))ed.putString("grades",root.getJSONArray("grades").toString());
             if(root.has("weeklyGrades"))ed.putString("weeklyGrades",root.getJSONArray("weeklyGrades").toString());
-            if(root.has("examGrades")){ed.putString("examGrades",root.getJSONArray("examGrades").toString());ed.putBoolean("examMaxV2",false);}
+            if(root.has("examGrades")){ed.putString("examGrades",root.getJSONArray("examGrades").toString());ed.putBoolean("examMaxV2",true);}
             if(root.has("events"))ed.putString("events",root.getJSONArray("events").toString());
             if(root.has("settings")){
                 JSONObject s=root.getJSONObject("settings");

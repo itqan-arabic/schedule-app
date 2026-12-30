@@ -15,8 +15,8 @@ import java.util.*;
 /** تحديث التطبيق من GitHub: فحص تلقائي يومي، دون أي حفظ تلقائي (دون عرض سجل تغييرات) */
 public class Updater {
     static final String VERSION_URL="https://raw.githubusercontent.com/itqan-arabic/schedule-app/main/version.json";
-    static final int FALLBACK_CODE=40;
-    static final String FALLBACK_NAME="4.6.0";
+    static final int FALLBACK_CODE=53;
+    static final String FALLBACK_NAME="5.1.2";
     static int currentCode(Context c){try{return (int)c.getPackageManager().getPackageInfo(c.getPackageName(),0).getLongVersionCode();}catch(Exception e){return FALLBACK_CODE;}}
     static String currentName(Context c){try{String n=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;return n==null?FALLBACK_NAME:n;}catch(Exception e){return FALLBACK_NAME;}}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("updater",Context.MODE_PRIVATE);}
@@ -54,18 +54,18 @@ public class Updater {
                 final String url=j.optString("apkUrl","");
                 a.runOnUiThread(()->{
                     if(code<=currentCode(a)){
-                        new AlertDialog.Builder(a).setTitle(Lang.tr("تحديث التطبيق"))
+                        new AlertDialog.Builder(a,Store.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(Lang.tr("تحديث التطبيق"))
                           .setMessage(Lang.tr("أنت تستخدم أحدث إصدار")+" ("+currentName(a)+")")
                           .setPositiveButton(Lang.tr("حسنًا"),null).show();
                     }else{
-                        new AlertDialog.Builder(a).setTitle(Lang.tr("يتوفر تحديث جديد"))
+                        new AlertDialog.Builder(a,Store.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(Lang.tr("يتوفر تحديث جديد"))
                           .setMessage(Lang.tr("الإصدار")+" "+name
                               +"\n\n"+Lang.tr("لن يُحفظ أي نسخ احتياطي تلقائيًا؛ احفظ نسخة بنفسك من الإعدادات إن أردت."))
                           .setPositiveButton(Lang.tr("تنزيل وتثبيت"),(d,w)->download(a,url,name))
                           .setNegativeButton(Lang.tr("لاحقًا"),null).show();
                     }});
             }catch(Exception e){
-                a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle(Lang.tr("تحديث التطبيق"))
+                a.runOnUiThread(()->new AlertDialog.Builder(a,Store.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(Lang.tr("تحديث التطبيق"))
                   .setMessage(Lang.tr("تعذر فحص التحديثات. تحقق من الاتصال بالإنترنت وحاول مرة أخرى."))
                   .setPositiveButton(Lang.tr("حسنًا"),null).show());
             }}).start();
@@ -87,7 +87,7 @@ public class Updater {
         // إذن التثبيت أولًا حتى لا يضيع التنزيل
         if(Build.VERSION.SDK_INT>=26&&!a.getPackageManager().canRequestPackageInstalls()){
             prefs(a).edit().putString("pendingUrl",url).putString("pendingVer",name).apply();
-            new AlertDialog.Builder(a).setTitle(Lang.tr("تثبيت التحديث"))
+            new AlertDialog.Builder(a,Store.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(Lang.tr("تثبيت التحديث"))
               .setMessage(Lang.tr("اسمح بتثبيت التطبيقات من Schedule ثم ارجع للتطبيق وسيبدأ التحديث تلقائيًا."))
               .setPositiveButton(Lang.tr("فتح الإعدادات"),(d,w)->{
                   try{a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -107,7 +107,7 @@ public class Updater {
             if(f==null){
                 final String e2=err;
                 a.runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(a).setTitle(Lang.tr("فشل تنزيل التحديث"))
+                    new AlertDialog.Builder(a,Store.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(Lang.tr("فشل تنزيل التحديث"))
                       .setMessage((e2==null?"":e2)+"\n"+Lang.tr("تحقق من الاتصال وحاول مرة أخرى."))
                       .setPositiveButton(Lang.tr("إعادة المحاولة"),(d,w)->download(a,url,name))
                       .setNegativeButton(Lang.tr("لاحقًا"),null).show();});
@@ -162,7 +162,7 @@ public class Updater {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
         i.setClipData(android.content.ClipData.newRawUri("apk",uri));
         try{a.startActivity(i);}catch(Exception e){
-            new AlertDialog.Builder(a).setTitle(Lang.tr("تثبيت التحديث"))
+            new AlertDialog.Builder(a,Store.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(Lang.tr("تثبيت التحديث"))
               .setMessage(Lang.tr("تعذر فتح مثبّت التحديث")+": "+e.getMessage())
               .setPositiveButton(Lang.tr("حسنًا"),null).show();}
     }

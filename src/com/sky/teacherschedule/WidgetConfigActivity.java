@@ -49,7 +49,7 @@ public class WidgetConfigActivity extends Activity {
         title.setTextSize(21);title.setTextColor(text);title.setTypeface(null,android.graphics.Typeface.BOLD);
         root.addView(title);
         TextView sub=new TextView(this);
-        sub.setText(tr(kind==WidgetCommon.STUDENTS?"سيعرض الويدجت أسماء طلاب الفصل، واضغط ✓/× لتبديل الحضور أو الاسم لفتح تبويب الطلاب.":"سيعرض الويدجت كل حصص اليوم الدراسي في قائمة قابلة للتمرير، مع تمييز الحصة الحالية."));
+        sub.setText(tr(kind==WidgetCommon.STUDENTS?"سيعرض الويدجت أسماء طلاب الفصل، واضغط ✓/× لتبديل الحضور أو الاسم لفتح تبويب متابعة الطلاب.":"سيعرض الويدجت كل حصص اليوم الدراسي في قائمة قابلة للتمرير، مع تمييز الحصة الحالية."));
         sub.setTextSize(14);sub.setTextColor(dark?Color.rgb(165,180,205):Color.rgb(92,110,140));
         sub.setPadding(0,dp(4),0,dp(12));
         root.addView(sub);

@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         a.setGravity(Gravity.CENTER);
         int[] cols={TEAL,BLUE,PURPLE,ORANGE,GREEN,RED,PINK,CYAN};
         int c1=cols[Math.abs(n.hashCode())%cols.length];
-        a.setBackground(gradR(c1,lighten(c1,0.35f),sizeDp/2));
+        a.setBackground(gradR(darken(c1,0.15f),darken(c1,0.35f),sizeDp/2));
         a.setLayoutParams(new LinearLayout.LayoutParams(iconDp(sizeDp,sizeDp+4),iconDp(sizeDp,sizeDp+4)));
         a.setContentDescription(n); return a; }
     static final int NAVY=Color.rgb(8,47,110), TEAL=Color.rgb(0,172,150),
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     LinearLayout todayBar; TextView todayBarText;
     // ألوان حالة موحدة في كل الشاشات والتقارير: أخضر جيد، أصفر تنبيه، أحمر ضعيف/غائب
     static final int STATUS_GOOD=GREEN, STATUS_WARN=ORANGE, STATUS_BAD=RED;
-    int statusColorPercent(double pct){return pct<0?C_MUTED:pct>=75?STATUS_GOOD:pct>=50?STATUS_WARN:STATUS_BAD;}
+    int statusColorPercent(double pct){return pct<0?C_MUTED:accentText(pct>=75?STATUS_GOOD:pct>=50?STATUS_WARN:STATUS_BAD);}
     int statusColorScore(double v,double max){return max<=0?C_MUTED:statusColorPercent(100*v/max);}
     int tab=0; // 0 الرئيسية 1 جداول الطلاب 2 جداول المعلمين 3 الإشراف 4 الطلاب 5 المزيد
     int schoolSub=0; // 0 الشبكة 1 القائمة
@@ -98,10 +98,10 @@ public class MainActivity extends Activity {
                  : tab==2? new int[]{Color.rgb(30,27,150),BLUE,CYAN}
                  : tab==4? new int[]{Color.rgb(6,78,59),GREEN,CYAN}
                  : tab==5? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
-                 :         new int[]{NAVY,themePrimary(),themeSecondary()};
+                 :         new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)};
         if(headerView!=null)headerView.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc));
         for(int i=0;i<navItems.size();i++){boolean sel=i==tab;
-            navItems.get(i).setBackground(sel?gradR(themePrimary(),themeSecondary(),22):null);
+            navItems.get(i).setBackground(sel?gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),22):null);
             if(i<navIcons.size()){navIcons.get(i).color=sel?Color.WHITE:C_MUTED;navIcons.get(i).invalidate();}
             if(sel){navItems.get(i).setScaleX(0.92f);navItems.get(i).setScaleY(0.92f);
                 navItems.get(i).animate().scaleX(1f).scaleY(1f).setDuration(200).start();}}
@@ -138,22 +138,22 @@ public class MainActivity extends Activity {
     void applyThemeInPlace(){
         palette();
         if(rootView!=null)rootView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            dark?new int[]{C_BG,Color.rgb(16,12,38),themePrimary()}
+            dark?new int[]{C_BG,Color.rgb(16,12,38),darken(themePrimary(),0.72f)}
                 :new int[]{C_BG,Color.rgb(238,242,255),lighten(themeSecondary(),0.75f)}));
         if(headerView!=null&&tab==0)headerView.setBackground(new GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,new int[]{NAVY,themePrimary(),themeSecondary()}));
+            GradientDrawable.Orientation.LEFT_RIGHT,new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)}));
         if(tab>=0&&tab<navItems.size())
-            navItems.get(tab).setBackground(gradR(themePrimary(),themeSecondary(),22));
-        if(fabBtn!=null)fabBtn.setBackground(gradR(themePrimary(),themeSecondary(),28));
+            navItems.get(tab).setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),22));
+        if(fabBtn!=null)fabBtn.setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),28));
         for(int i=0;i<themeCells.size();i++){boolean sel=colorTheme==i;
             themeCells.get(i).setBackground(sel?roundStroke(Color.TRANSPARENT,16,themePrimary()):null);
             if(i<themeCellLabels.size()){TextView lb=themeCellLabels.get(i);
-                lb.setTextColor(sel?themePrimary():C_MUTED);
+                lb.setTextColor(sel?accentText(themePrimary()):C_MUTED);
                 String tx=lb.getText().toString().replace("✓ ","");
                 lb.setText((sel?"✓ ":"")+tx);}}
-        for(TextView t:accentTexts)t.setTextColor(themePrimary());
-        for(Button b:accentGhostBtns){b.setTextColor(themePrimary());
-            b.setBackground(roundStroke(C_CARD,12,themePrimary()));}
+        for(TextView t:accentTexts)t.setTextColor(accentText(themePrimary()));
+        for(Button b:accentGhostBtns){b.setTextColor(accentText(themePrimary()));
+            b.setBackground(roundStroke(C_CARD,12,accentText(themePrimary())));}
     }
     void updateSoundRows(){
         String[] names={"🔔 الجرس","🎵 الرنين الهادئ","⏰ المنبه"};
@@ -197,6 +197,26 @@ public class MainActivity extends Activity {
         C_MUTED=dark?Color.rgb(165,180,205):Color.rgb(92,110,140);
         C_LINE=dark?Color.rgb(48,62,96):Color.rgb(205,220,245);
     }
+
+    /** لون نص مميز واضح على البطاقات في الوضعين: أغمق في الفاتح وأفتح في الداكن */
+    int accentText(int c){
+        if(c==Color.WHITE)return dark?Color.WHITE:Color.rgb(15,32,58);
+        float f=dark?0.45f:0.38f;
+        int r=Color.red(c),g=Color.green(c),b=Color.blue(c);
+        if(dark){r+=(255-r)*f;g+=(255-g)*f;b+=(255-b)*f;}
+        else{r*= (1-f);g*=(1-f);b*=(1-f);}
+        return Color.rgb(r,g,b);
+    }
+    int darken(int c,float f){return Color.rgb((int)(Color.red(c)*(1-f)),(int)(Color.green(c)*(1-f)),(int)(Color.blue(c)*(1-f)));}
+
+    CheckBox styledCheckBox(){CheckBox c=new CheckBox(this);c.setTextColor(C_TEXT);
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(accentText(TEAL)));return c;}
+    Switch styledSwitch(){Switch s=new Switch(this);s.setTextColor(C_TEXT);
+        s.setThumbTintList(android.content.res.ColorStateList.valueOf(accentText(TEAL)));
+        s.setTrackTintList(android.content.res.ColorStateList.valueOf(C_LINE));return s;}
+    /** نوافذ منبثقة بثيم يتبع وضع التطبيق حتى لا يظهر نص أبيض على أبيض أو أسود على أسود */
+    int dialogTheme(){return dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert;}
+    AlertDialog.Builder dlgBuilder(){return new AlertDialog.Builder(this,dialogTheme());}
     /** منزلق حجم خط مستقل للعربية أو الإنجليزية: 70٪ إلى 150٪ بخطوات 5٪ */
     LinearLayout fontSliderRow(boolean arabic){
         LinearLayout box=col();box.setPadding(0,dp(8),0,dp(4));
@@ -204,7 +224,7 @@ public class MainActivity extends Activity {
         head.addView(tv(arabic?"حجم الخط العربي":"حجم الخط الإنجليزي",14,C_TEXT,true),
             new LinearLayout.LayoutParams(0,-2,1));
         final int cur=arabic?Store.fontScaleAr(this):Store.fontScaleEn(this);
-        final TextView pct=tvRaw(cur+"٪",14,themePrimary(),true);accentTexts.add(pct);
+        final TextView pct=tvRaw(cur+"٪",14,accentText(themePrimary()),true);accentTexts.add(pct);
         head.addView(pct);box.addView(head);
         LinearLayout row=rowL();
         Button minus=ghostBtn("−",themePrimary());accentGhostBtns.add(minus);
@@ -268,12 +288,12 @@ public class MainActivity extends Activity {
         p.setMargins(0,dp(9),0,dp(9));c.setLayoutParams(p);return c;}
     Button primaryBtn(String s,int bg){
         Button b=new Button(this);b.setText(tr(s));b.setTextColor(Color.WHITE);b.setTextSize(15*fontScale);
-        applyFont(b,true);b.setBackground(gradR(bg,lighten(bg,0.35f),14));b.setElevation(dp(4));b.setAllCaps(false);
+        applyFont(b,true);b.setBackground(gradR(darken(bg,0.18f),darken(bg,0.38f),14));b.setElevation(dp(4));b.setAllCaps(false);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);
         p.setMargins(dp(6),dp(7),dp(6),dp(7));b.setLayoutParams(p);return b;}
     Button ghostBtn(String s,int color){
-        Button b=new Button(this);b.setText(tr(s));b.setTextColor(color);b.setTextSize(14*fontScale);
-        applyFont(b,true);b.setBackground(roundStroke(C_CARD,12,color));b.setAllCaps(false);
+        Button b=new Button(this);b.setText(tr(s));b.setTextColor(accentText(color));b.setTextSize(14*fontScale);
+        applyFont(b,true);b.setBackground(roundStroke(C_CARD,12,accentText(color)));b.setAllCaps(false);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);
         p.setMargins(dp(6),dp(7),dp(6),dp(7));b.setLayoutParams(p);return b;}
     /** عرض كامل مع هوامش واضحة حتى لا تلتصق الأزرار ببعضها */
@@ -486,7 +506,7 @@ public class MainActivity extends Activity {
         FrameLayout frame=new FrameLayout(this);frame.setLayoutDirection(dir());
         LinearLayout root=col();root.setLayoutDirection(dir());rootView=root;
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            dark?new int[]{C_BG,Color.rgb(16,12,38),themePrimary()}
+            dark?new int[]{C_BG,Color.rgb(16,12,38),darken(themePrimary(),0.72f)}
                 :new int[]{C_BG,Color.rgb(238,242,255),lighten(themeSecondary(),0.75f)}));
         // الشريط العلوي المتدرج حسب القسم
         int[] hc = tab==3? new int[]{Color.rgb(154,52,18),ORANGE,GOLD}
@@ -494,7 +514,7 @@ public class MainActivity extends Activity {
                  : tab==2? new int[]{Color.rgb(30,27,150),BLUE,CYAN}
                  : tab==4? new int[]{Color.rgb(6,78,59),GREEN,CYAN}
                  : tab==5? new int[]{Color.rgb(76,29,149),PURPLE,PINK}
-                 :         new int[]{NAVY,themePrimary(),themeSecondary()};
+                 :         new int[]{NAVY,darken(themePrimary(),0.28f),darken(themeSecondary(),0.38f)};
         LinearLayout header=rowL();headerView=header;
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,hc));
         header.setPadding(dp(isTablet()?28:18),dp(14),dp(isTablet()?28:18),dp(14));header.setElevation(dp(6));
@@ -547,7 +567,7 @@ public class MainActivity extends Activity {
             dark?new int[]{Color.rgb(18,24,46),Color.rgb(28,18,54),Color.rgb(8,38,44)}
                 :new int[]{Color.WHITE,Color.rgb(238,242,255),Color.rgb(224,252,246)}));
         navBar.setPadding(dp(12),dp(10),dp(12),dp(12));
-        String[] labels={"الرئيسية","جداول الطلاب","جداول المعلمين","الإشراف","الطلاب","المزيد"};
+        String[] labels={"الرئيسية","جداول الطلاب","جداول المعلمين","الإشراف","متابعة الطلاب","المزيد"};
         int[] kinds={5,6,2,3,7,4};
         int[] accents={NAVY,TEAL,BLUE,ORANGE,GREEN,PURPLE};
         navItems.clear();navIcons.clear();
@@ -556,7 +576,7 @@ public class MainActivity extends Activity {
             LinearLayout item=col();item.setGravity(Gravity.CENTER);navItems.add(item);
             item.setPadding(dp(4),dp(8),dp(4),dp(8));
             boolean sel=tab==i;
-            if(sel){item.setBackground(gradR(themePrimary(),themeSecondary(),22));
+            if(sel){item.setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),22));
                 if(!noPageAnim){item.setScaleX(0.9f);item.setScaleY(0.9f);
                 item.animate().scaleX(1f).scaleY(1f).setDuration(220).start();}}
             IconView icon=new IconView(this,kinds[i],sel?Color.WHITE:C_MUTED);navIcons.add(icon);
@@ -585,7 +605,7 @@ public class MainActivity extends Activity {
             Button fab=new Button(this);fabBtn=fab;
             fab.setText(tr(fabTxt[tab]));fab.setTextColor(Color.WHITE);fab.setTextSize(15*fontScale);
             applyFont(fab,true);fab.setAllCaps(false);
-            fab.setBackground(gradR(themePrimary(),themeSecondary(),28));fab.setElevation(dp(10));
+            fab.setBackground(gradR(darken(themePrimary(),0.22f),darken(themeSecondary(),0.38f),28));fab.setElevation(dp(10));
             fab.setPadding(dp(18),dp(10),dp(18),dp(10));
             fab.setContentDescription(tr(fabDesc[tab]));
             FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(-2,iconDp(54,58));
@@ -636,7 +656,7 @@ public class MainActivity extends Activity {
     void updateHeaderSub(){
         updateTodayBar();
         if(headerSub==null)return;
-        String[] tabNames={"لوحة اليوم في لمحة","جداول الفصول والطلاب","جداول المعلمين","إشراف بوابة المدرسة","الطلاب والحضور والمتابعة","الإدخال والإعدادات"};
+        String[] tabNames={"لوحة اليوم في لمحة","جداول الفصول والطلاب","جداول المعلمين","إشراف بوابة المدرسة","متابعة الطلاب والحضور والانضباط","الإدخال والإعدادات"};
         long now=System.currentTimeMillis();
         if(cachedDutyCount<0||now-cachedDutyAt>3000){cachedDutyCount=Store.loadDuties(this).size();cachedDutyAt=now;}
         headerSub.setText(tr(tabNames[tab]+"  •  "+entries.size()+" حصة  •  "+cachedDutyCount+" مهمة إشراف"));
@@ -778,7 +798,7 @@ public class MainActivity extends Activity {
         body.addView(bigSectionCard("جدول الإشراف",
             td!=null?("مشرف اليوم: "+td.teacher+"  •  صباحًا 6:15–7:00 وانصراف من 12:15"):"إشراف بوابة المدرسة والتنبيهات اليومية",
             Color.rgb(154,52,18),ORANGE,3,()->{switchTab(3);}));
-        body.addView(bigSectionCard("الطلاب","الحضور ✓ والغياب × والمشاركات والواجب ودرجات الاختبارات",
+        body.addView(bigSectionCard("متابعة الطلاب","الحضور ✓ والغياب × والمشاركات والواجب ودرجات الاختبارات",
             Color.rgb(6,78,59),GREEN,7,()->{switchTab(4);}));
         // 3) الباقي: حصص المعلم اليوم، الاحتياطي، التقويم — كل ميزة مرة واحدة
         if(ti>=0&&!me.isEmpty()){
@@ -841,8 +861,8 @@ public class MainActivity extends Activity {
         texts.addView(subjRow);
         TextView chip=tvRaw(tr(e.classes),12,Color.rgb(50,50,50),true);chip.setGravity(Gravity.CENTER);chip.setBackground(round(GridExport.subjectColor(subjectName(e.subject)),10));chip.setPadding(dp(10),dp(3),dp(10),dp(3));texts.addView(chip);
         texts.addView(tvRaw(dispTeacher(e.teacher),14,C_MUTED,false));
-        if(_isCurrent)texts.addView(tv("● الحصة الحالية الآن — تنتهي بعد "+(e.end-_nowMin)+" دقيقة",13,GREEN,true));
-        if(!e.notes.isEmpty())texts.addView(tvRaw("📝 "+tr(e.notes),13,ORANGE,false));
+        if(_isCurrent)texts.addView(tv("● الحصة الحالية الآن — تنتهي بعد "+(e.end-_nowMin)+" دقيقة",13,accentText(GREEN),true));
+        if(!e.notes.isEmpty())texts.addView(tvRaw("📝 "+tr(e.notes),13,accentText(ORANGE),false));
         top.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout times=col();times.setGravity(Gravity.CENTER);
         TextView t1=tv(Store.fmt(e.start),17,NAVY==C_TEXT?C_TEXT:TEAL,true);t1.setGravity(Gravity.CENTER);
@@ -855,7 +875,7 @@ public class MainActivity extends Activity {
             br.addView(ed);br.addView(note);br.addView(del);c.addView(br);
             note.setOnClickListener(v->noteDialog(e));
             ed.setOnClickListener(v->editDialog(e));
-            del.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(tr("حذف الحصة"))
+            del.setOnClickListener(v->dlgBuilder().setTitle(tr("حذف الحصة"))
                 .setMessage(tr("حذف حصة "+subjectName(e.subject)+" للمعلم "+e.teacher+" يوم "+Lang.day(e.day)+"؟"))
                 .setPositiveButton(tr("حذف"),(d,w)->{entries.remove(e);Store.save(this,entries);
                     Notifier.cancel(this,e.id);scheduleAllAsync();refresh();})
@@ -865,7 +885,7 @@ public class MainActivity extends Activity {
     }
     /** تأكيد صريح قبل أي حذف/استبدال للبيانات — لا حذف دون موافقة المستخدم */
     void confirmDelete(String title,String message,Runnable action){
-        new AlertDialog.Builder(this).setTitle(tr(title))
+        dlgBuilder().setTitle(tr(title))
             .setMessage(tr(message)+tr("\n\nلا يمكن التراجع بعد الحذف."))
             .setPositiveButton(tr("نعم، احذف"),(d,w)->action.run())
             .setNegativeButton(tr("إلغاء"),null).show();
@@ -882,7 +902,7 @@ public class MainActivity extends Activity {
         for(Store.Duty d:Store.loadDuties(this)) if(d.date.equals(today)) todayDuty=d;
         LinearLayout dutyCard=card();
         dutyCard.setBackground(roundStroke(dark?Color.rgb(50,36,18):Color.rgb(255,247,237),18,ORANGE));
-        dutyCard.addView(tv("إشراف بوابة المدرسة اليوم",14,ORANGE,true));
+        dutyCard.addView(tv("إشراف بوابة المدرسة اليوم",14,accentText(ORANGE),true));
         dutyCard.addView(tvRaw(todayDuty!=null?todayDuty.teacher:tr("لا يوجد مشرف مسجل لهذا اليوم"),19,C_TEXT,true));
         if(todayDuty!=null)dutyCard.addView(tv("صباحًا 6:15–7:00  •  الانصراف من 12:15",13,C_MUTED,false));
         body.addView(dutyCard);
@@ -1042,7 +1062,7 @@ public class MainActivity extends Activity {
             LinearLayout texts=col();texts.setPaddingRelative(dp(12),0,0,0);
             texts.addView(tvRaw(dispTeacher(en.getKey()),17,C_TEXT,true));
             texts.addView(tv(en.getValue()+" حصة أسبوعيًا — اضغط لعرض الشبكة",13,C_MUTED,false));
-            texts.addView(tvRaw(teacherSubjects(en.getKey()),12,TEAL,false));
+            texts.addView(tvRaw(teacherSubjects(en.getKey()),12,accentText(TEAL),false));
             r.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
             final String name=en.getKey();
             Button imgB=ghostBtn("💾 صورة",GREEN);
@@ -1143,7 +1163,7 @@ public class MainActivity extends Activity {
         texts.addView(tv("🔔 تنبيه الإشراف قبل 10 دقائق",16,C_TEXT,true));
         texts.addView(tv("يصل قبل كل مهمة إشراف (بوابة / فسحة / ممرات) بـ10 دقائق باسم المشرف",13,C_MUTED,false));
         r.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
-        Switch sw=new Switch(this);sw.setChecked(Store.dutyAlert(this));
+        Switch sw=styledSwitch();sw.setChecked(Store.dutyAlert(this));
         sw.setOnCheckedChangeListener((b,chk)->{Store.setDutyAlert(this,chk);scheduleAllAsync();
             Toast.makeText(this,tr(chk?"تم تفعيل تنبيه الإشراف التلقائي":"تم إيقاف تنبيه الإشراف"),Toast.LENGTH_SHORT).show();});
         r.addView(sw);c.addView(r);
@@ -1196,7 +1216,7 @@ public class MainActivity extends Activity {
         laTexts.addView(tv("🔔 تنبيه هادئ قبل الحصة بـ5 دقائق",15,C_TEXT,true));
         laTexts.addView(tv("رنين خفيف قبل حصتك بخمس دقائق، بلا اهتزاز.",12,C_MUTED,false));
         laRow.addView(laTexts,new LinearLayout.LayoutParams(0,-2,1));
-        Switch laSw=new Switch(this);laSw.setChecked(Store.lessonAlert(this));
+        Switch laSw=styledSwitch();laSw.setChecked(Store.lessonAlert(this));
         laSw.setOnCheckedChangeListener((b,chk)->{Store.setLessonAlert(this,chk);scheduleAllAsync();
             Toast.makeText(this,tr(chk?"تم تفعيل تنبيه الحصص":"تم إيقاف تنبيه الحصص"),Toast.LENGTH_SHORT).show();});
         laRow.addView(laSw);setCard.addView(laRow);
@@ -1205,7 +1225,7 @@ public class MainActivity extends Activity {
         bellTexts.addView(tv("🔔 جرس المدرسة لبداية الحصة ونهايتها",15,C_TEXT,true));
         bellTexts.addView(tv("يرن عند بداية ونهاية حصص المعلم المحدد في «أنا مين» فقط.",12,C_MUTED,false));
         bellRow.addView(bellTexts,new LinearLayout.LayoutParams(0,-2,1));
-        Switch bellSw=new Switch(this);bellSw.setChecked(Store.schoolBell(this));
+        Switch bellSw=styledSwitch();bellSw.setChecked(Store.schoolBell(this));
         bellSw.setOnCheckedChangeListener((b,chk)->{Store.setSchoolBell(this,chk);scheduleAllAsync();
             if(chk)playRaw(R.raw.school_bell);
             Toast.makeText(this,tr(chk?"تم تفعيل جرس المدرسة":"تم إيقاف جرس المدرسة"),Toast.LENGTH_SHORT).show();});
@@ -1268,7 +1288,7 @@ public class MainActivity extends Activity {
             swp.gravity=Gravity.CENTER_HORIZONTAL;swatch.setLayoutParams(swp);
             cell.addView(swatch);
             boolean sel=Store.colorTheme(this)==i;
-            TextView themeLb=tv((sel?"✓ ":"")+themeNames[i],13,sel?themePrimary():C_MUTED,sel);
+            TextView themeLb=tv((sel?"✓ ":"")+themeNames[i],13,sel?accentText(themePrimary()):C_MUTED,sel);
             themeCells.add(cell);themeCellLabels.add(themeLb);cell.addView(themeLb);
             cell.setPadding(dp(6),dp(6),dp(6),dp(6));
             if(sel)cell.setBackground(roundStroke(Color.TRANSPARENT,16,themePrimary()));
@@ -1283,7 +1303,7 @@ public class MainActivity extends Activity {
         setCard.addView(fontSliderRow(false));
         LinearLayout themeRow=rowL();
         themeRow.addView(tv("الوضع الليلي",15,C_TEXT,true),new LinearLayout.LayoutParams(0,-2,1));
-        Switch sw=new Switch(this);sw.setChecked(dark);
+        Switch sw=styledSwitch();sw.setChecked(dark);
         sw.setOnCheckedChangeListener((b,chk)->{Store.setDark(this,chk);rebuildInPlace();});
         themeRow.addView(sw);setCard.addView(themeRow);
         // ===== التقويم الأكاديمي: حدود الفصلين + الإجازات =====
@@ -1295,7 +1315,7 @@ public class MainActivity extends Activity {
         setCard.addView(termDateRow(2,false));
         setCard.addView(tvRaw(tr("أسابيع الدراسة المحسوبة: ")+Store.totalWeeks(this)
             +"  •  "+tr("الفصل الأول: ")+shortDate(Store.termStart(this,1))+" – "+shortDate(Store.termEnd(this,1))
-            +"  •  "+tr("الفصل الثاني: ")+shortDate(Store.termStart(this,2))+" – "+shortDate(Store.termEnd(this,2)),13,TEAL,true));
+            +"  •  "+tr("الفصل الثاني: ")+shortDate(Store.termStart(this,2))+" – "+shortDate(Store.termEnd(this,2)),13,accentText(TEAL),true));
         setCard.addView(tvRaw(weekStatusText(),14,Store.calendarDefined(this)?TEAL:ORANGE,true));
         setCard.addView(tv("🏖 العطل والإجازات",15,C_TEXT,true));
         java.util.List<Store.Holiday> hols=Store.holidays(this);
@@ -1323,7 +1343,7 @@ public class MainActivity extends Activity {
         imgCal.setOnClickListener(v->calendarImageChooser());
         calBtns.addView(addHol);calBtns.addView(imgCal);setCard.addView(calBtns);
         setCard.addView(tv("من صورة التقويم المدرسي (كاميرا أو معرض) سيقرأ التطبيق تواريخ الفصلين والإجازات، وستظهر معاينة قابلة للتعديل قبل الحفظ.",12,C_MUTED,false));
-        setCard.addView(tv("مسح مدخلات التطبيق",15,RED,true));
+        setCard.addView(tv("مسح مدخلات التطبيق",15,accentText(RED),true));
         setCard.addView(tv("اختر ما تريد مسحه فقط، وسيُطلب تأكيد قبل المسح.",12,C_MUTED,false));
         Button clearB=primaryBtn("🗑 مسح مدخلات محددة…",RED);
         clearB.setLayoutParams(fullW(52));
@@ -1359,7 +1379,7 @@ public class MainActivity extends Activity {
         bkCard.addView(bkNow);
         body.addView(bkCard);
         LinearLayout about=card();
-        about.addView(tv("Schedule — إصدار 5.1.1",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 5.1.2",15,C_TEXT,true));
         Button guideB=ghostBtn("📖 دليل الاستخدام السريع",TEAL);
         guideB.setLayoutParams(fullW(52));guideB.setSingleLine(false);
         guideB.setOnClickListener(v->{haptic(v);userGuideDialog();});
@@ -1410,17 +1430,18 @@ public class MainActivity extends Activity {
         Button startB=ghostBtn("",NAVY),endB=ghostBtn("",TEAL);
         Runnable upd=()->{startB.setText(tr("البداية: "+Store.fmt(times[0])));endB.setText(tr("النهاية: "+Store.fmt(times[1])));};
         upd.run();timeRow.addView(startB);timeRow.addView(endB);form.addView(timeRow);
-        startB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
-        endB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
+        startB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
+        endB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
         form.addView(tv("ملاحظات (اختياري)",14,C_MUTED,true));
         EditText notes=input("ملاحظات");notes.setText(e.notes);form.addView(notes);
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr(orig==null?"إضافة حصة":"تعديل الحصة")).setView(sv)
+        dlgBuilder().setTitle(tr(orig==null?"إضافة حصة":"تعديل الحصة")).setView(sv)
             .setPositiveButton(tr("حفظ"),(d,w)->{
                 String t=teacher.getText().toString().trim(),s=subject.getText().toString().trim(),cl=classes.getText().toString().trim();
-                if(t.isEmpty()||s.isEmpty()||cl.isEmpty()){Toast.makeText(this,tr("املأ اسم المعلم والمادة والفصول"),Toast.LENGTH_LONG).show();return;}
+                if((t.isEmpty()&&!"class".equals(e.source))||s.isEmpty()||cl.isEmpty()){Toast.makeText(this,tr("املأ اسم المعلم والمادة والفصول"),Toast.LENGTH_LONG).show();return;}
                 if(times[1]<=times[0]){Toast.makeText(this,tr("وقت النهاية يجب أن يكون بعد البداية"),Toast.LENGTH_LONG).show();return;}
                 Store.Entry ne=new Store.Entry();ne.id=e.id;ne.teacher=t;ne.subject=s;ne.classes=cl;
+                ne.source=e.source;ne.supervisor=e.supervisor;
                 ne.notes=notes.getText().toString().trim();ne.day=day.getSelectedItemPosition();ne.start=times[0];ne.end=times[1];
                 String conflict=conflict(ne);
                 Runnable doSave=()->{
@@ -1429,7 +1450,7 @@ public class MainActivity extends Activity {
                     Store.save(this,entries);scheduleAllAsync();refresh();
                     Toast.makeText(this,tr("تم حفظ الحصة وضبط التنبيه"),Toast.LENGTH_SHORT).show();};
                 if(conflict!=null)
-                    new AlertDialog.Builder(this).setTitle(tr("تعارض في الجدول")).setMessage(tr(conflict+"\n\nهل تحفظ رغم التعارض؟"))
+                    dlgBuilder().setTitle(tr("تعارض في الجدول")).setMessage(tr(conflict+"\n\nهل تحفظ رغم التعارض؟"))
                         .setPositiveButton(tr("حفظ رغم التعارض"),(d2,w2)->doSave.run())
                         .setNegativeButton(tr("رجوع للتعديل"),null).show();
                 else doSave.run();
@@ -1483,7 +1504,7 @@ public class MainActivity extends Activity {
         b.setOnClickListener(v->{
             Calendar sc=Store.parseDate(isStart?Store.termStart(this,term):Store.termEnd(this,term));
             if(sc==null)sc=Calendar.getInstance();
-            new DatePickerDialog(this,(dp2,y,m,d)->{
+            new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{
                 String iso=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);
                 if(isStart)Store.setTermStart(this,term,iso);else Store.setTermEnd(this,term,iso);
                 if(Store.termEnd(this,term).compareTo(Store.termStart(this,term))<0)
@@ -1505,7 +1526,7 @@ public class MainActivity extends Activity {
         sB.setOnClickListener(v->pickDate(dates[0],iso->{dates[0]=iso;if(dates[1].compareTo(iso)<0)dates[1]=iso;upd.run();}));
         eB.setOnClickListener(v->pickDate(dates[1],iso->{dates[1]=iso;upd.run();}));
         LinearLayout r=rowL();r.addView(sB);r.addView(eB);form.addView(r);
-        new AlertDialog.Builder(this).setTitle(tr("🏖 إضافة إجازة")).setView(form)
+        dlgBuilder().setTitle(tr("🏖 إضافة إجازة")).setView(form)
             .setPositiveButton(tr("حفظ الإجازة"),(d,w)->{
                 if(dates[1].compareTo(dates[0])<0){Toast.makeText(this,tr("نهاية الإجازة قبل بدايتها"),Toast.LENGTH_LONG).show();return;}
                 Store.Holiday h=new Store.Holiday();h.id=System.currentTimeMillis();
@@ -1518,13 +1539,13 @@ public class MainActivity extends Activity {
     interface DatePick{void onPick(String iso);}
     void pickDate(String cur,DatePick cb){
         Calendar sc=Store.parseDate(cur);if(sc==null)sc=Calendar.getInstance();
-        new DatePickerDialog(this,(dp2,y,m,d)->cb.onPick(
+        new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->cb.onPick(
             String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d)),
             sc.get(Calendar.YEAR),sc.get(Calendar.MONTH),sc.get(Calendar.DAY_OF_MONTH)).show();
     }
     void calendarImageChooser(){
         String[] opts={tr("📷 الكاميرا — صوّر التقويم المدرسي"),tr("🖼 صورة من المعرض")};
-        new AlertDialog.Builder(this).setTitle(tr("تحديد الأسابيع من صورة"))
+        dlgBuilder().setTitle(tr("تحديد الأسابيع من صورة"))
             .setItems(opts,(d,w)->{
                 try{
                     if(w==0){
@@ -1553,7 +1574,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(()->{pd.dismiss();previewCalendarImport(text);});
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت القراءة"))
+                    dlgBuilder().setTitle(tr("تعذّرت القراءة"))
                         .setMessage(tr("حدث خطأ أثناء قراءة الصورة. جرّب صورة أوضح بإضاءة جيدة ودون ميل."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
@@ -1638,7 +1659,7 @@ public class MainActivity extends Activity {
         EditText fHol=field(form,"إجازة منتصف الفصل | 2026-11-01 | 2026-11-05",String.join("\n",holLines));
         fHol.setSingleLine(false);fHol.setMinLines(3);fHol.setGravity(Gravity.TOP|Gravity.START);
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("معاينة التقويم الأكاديمي من الصورة")).setView(sv)
+        dlgBuilder().setTitle(tr("معاينة التقويم الأكاديمي من الصورة")).setView(sv)
             .setPositiveButton(tr("حفظ التقويم"),(d,w)->{
                 String[] vals={f1s.getText().toString().trim(),f1e.getText().toString().trim(),
                     f2s.getText().toString().trim(),f2e.getText().toString().trim()};
@@ -1702,7 +1723,7 @@ public class MainActivity extends Activity {
         }
         box.addView(tv("بعد القراءة ستظهر معاينة قابلة للتعديل، ولن يُدخل شيء دون تأكيدك.",12,C_MUTED,false));
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        dlg[0]=new AlertDialog.Builder(this).setView(sv).setNegativeButton(tr("إلغاء"),null).create();
+        dlg[0]=dlgBuilder().setView(sv).setNegativeButton(tr("إلغاء"),null).create();
         dlg[0].show();
     }
     void launchImport(String kind,int source){ // 0 كاميرا 1 PDF 2 صورة
@@ -1804,7 +1825,7 @@ public class MainActivity extends Activity {
                 }
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت القراءة"))
+                    dlgBuilder().setTitle(tr("تعذّرت القراءة"))
                         .setMessage(tr("حدث خطأ أثناء قراءة الصورة. جرّب صورة أوضح بإضاءة جيدة ودون ميل."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
@@ -1852,7 +1873,7 @@ public class MainActivity extends Activity {
             ScrollView sv=new ScrollView(this);
             TextView t=tv("لم نستخرج حصصًا من الصورة.\n\nنصائح: صورة مستقيمة بإضاءة جيدة، الجدول يملأ الصورة، وخط مطبوع أو واضح. الخط اليدوي أصعب في القراءة.\n\nالنص المقروء:\n"+(rawText.trim().isEmpty()?"(لا شيء)":rawText.trim()),15,C_TEXT,false);
             t.setPadding(dp(18),dp(12),dp(18),dp(12));sv.addView(t);
-            new AlertDialog.Builder(this).setTitle(tr("نتيجة المسح")).setView(sv)
+            dlgBuilder().setTitle(tr("نتيجة المسح")).setView(sv)
                 .setPositiveButton(tr("حسنًا"),null).show();
             return;
         }
@@ -1861,7 +1882,7 @@ public class MainActivity extends Activity {
         for(Store.Entry e:pending) selected.add(e.id);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setLayoutDirection(dir());box.setPadding(dp(14),dp(8),dp(14),dp(8));
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        AlertDialog dlg=new AlertDialog.Builder(this)
+        AlertDialog dlg=dlgBuilder()
             .setTitle(tr("معاينة الحصص المستخرجة ("+pending.size()+")")).setView(sv)
             .setPositiveButton(tr("إدخال المحدد"),null)
             .setNegativeButton(tr("إلغاء"),null).create();
@@ -1927,7 +1948,7 @@ public class MainActivity extends Activity {
                 LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
                 card.setBackgroundColor(C_CARD);card.setPadding(dp(10),dp(8),dp(10),dp(8));
                 LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(8),0,dp(8));card.setLayoutParams(cp);
-                CheckBox cb=new CheckBox(this);
+                CheckBox cb=styledCheckBox();
                 cb.setText(tr(Lang.dayLabel(e.day)+" | "+Store.fmt(e.start)+"–"+Store.fmt(e.end)+" | "+subjectName(e.subject)));
                 cb.setTextSize(16);cb.setChecked(selected.contains(e.id));
                 cb.setOnCheckedChangeListener((b,chk)->{if(chk)selected.add(e.id);else selected.remove(e.id);});
@@ -1965,7 +1986,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this,tr("تم إدخال "+added+" حصة وضبط التنبيهات"+(skipped>0?" — وتخطينا "+skipped+" مكررة موجودة أصلًا":"")),Toast.LENGTH_LONG).show();
             };
             if(conflicts.length()>0)
-                new AlertDialog.Builder(this).setTitle(tr("⚠ تعارضات")).setMessage(tr(conflicts+"\nهل تدخل الحصص رغم التعارض؟"))
+                dlgBuilder().setTitle(tr("⚠ تعارضات")).setMessage(tr(conflicts+"\nهل تدخل الحصص رغم التعارض؟"))
                     .setPositiveButton(tr("إدخال رغم التعارض"),(d2,w2)->insert.run())
                     .setNegativeButton(tr("رجوع"),null).show();
             else insert.run();
@@ -1985,10 +2006,10 @@ public class MainActivity extends Activity {
         Button startB=new Button(this),endB=new Button(this);
         Runnable upd=()->{startB.setText(tr("وقت البداية: "+Store.fmt(times[0])));endB.setText(tr("وقت النهاية: "+Store.fmt(times[1])));};
         upd.run();form.addView(startB);form.addView(endB);
-        startB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
-        endB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
+        startB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
+        endB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("تعديل الحصة المستخرجة")).setView(sv)
+        dlgBuilder().setTitle(tr("تعديل الحصة المستخرجة")).setView(sv)
             .setPositiveButton(tr("حفظ"),(d,w)->{
                 e.teacher=teacher.getText().toString().trim();
                 e.subject=subject.getText().toString().trim();
@@ -2019,7 +2040,7 @@ public class MainActivity extends Activity {
                     for(int i=0;i<renderer.getPageCount();i++){
                         android.graphics.pdf.PdfRenderer.Page pg=renderer.openPage(i);
                         Bitmap bmp=Bitmap.createBitmap(pg.getWidth()*3,pg.getHeight()*3,Bitmap.Config.ARGB_8888);
-                        bmp.eraseColor(C_CARD);
+                        bmp.eraseColor(Color.WHITE);
                         pg.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
                         pg.close();
                         AscParser.Result r=AscParser.parse(OcrEngine.recognizeWords(this,bmp));
@@ -2040,7 +2061,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(()->{pd.dismiss();previewScan(result,"",hdr);});
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت قراءة PDF"))
+                    dlgBuilder().setTitle(tr("تعذّرت قراءة PDF"))
                         .setMessage(tr("لم نتمكن من قراءة هذا الملف. جرّب ملف جدول aSc الأصلي أو صورة مطبوعة واضحة."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
@@ -2139,7 +2160,7 @@ public class MainActivity extends Activity {
         pdf.setOnClickListener(v->exportPdf(filterEntries(options[chosen[0]]),
             options[chosen[0]].equals("الجدول كاملًا")?"جدول المدرسة الأسبوعي":"جدول "+options[chosen[0]]));
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        new AlertDialog.Builder(this).setTitle(tr("🎨 الجدول الملون")).setView(sv)
+        dlgBuilder().setTitle(tr("🎨 الجدول الملون")).setView(sv)
             .setPositiveButton(tr("إغلاق"),null).show();
     }
     List<Store.Entry> filterEntries(String opt){
@@ -2199,7 +2220,7 @@ public class MainActivity extends Activity {
         if(text!=null&&!text.isEmpty()){
             TextView tx=tvRaw(text,14,C_TEXT,false);tx.setTextIsSelectable(true);box.addView(tx);}
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        new AlertDialog.Builder(this).setTitle(tr(title)).setView(sv)
+        dlgBuilder().setTitle(tr(title)).setView(sv)
             .setPositiveButton(tr("💾 حفظ كصورة في الملفات"),(d,w)->saveImageToGallery(bmp,baseName,false,chooser))
             .setNeutralButton(tr("📤 مشاركة كصورة"),(d,w)->saveImageToGallery(bmp,baseName,true,chooser))
             .setNegativeButton(tr("إغلاق"),null).show();
@@ -2263,7 +2284,7 @@ public class MainActivity extends Activity {
                         for(int i=0;i<renderer.getPageCount();i++){
                             android.graphics.pdf.PdfRenderer.Page pg=renderer.openPage(i);
                             Bitmap bmp=Bitmap.createBitmap(pg.getWidth()*3,pg.getHeight()*3,Bitmap.Config.ARGB_8888);
-                            bmp.eraseColor(C_CARD);
+                            bmp.eraseColor(Color.WHITE);
                             pg.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
                             pg.close();
                             found.addAll(DutyParser.parse(OcrEngine.recognizeWordsStrips(this,bmp,"eng")));
@@ -2290,7 +2311,7 @@ public class MainActivity extends Activity {
     }
     void previewDuties(List<Store.Duty> found){
         if(found.isEmpty()){
-            new AlertDialog.Builder(this).setTitle(tr("إشراف البوابة"))
+            dlgBuilder().setTitle(tr("إشراف البوابة"))
                 .setMessage(tr("لم نستخرج مهام إشراف. جرّب صورة مستقيمة واضحة يظهر فيها الاسم والتاريخ واليوم."))
                 .setPositiveButton(tr("حسنًا"),null).show();
             return;
@@ -2300,7 +2321,7 @@ public class MainActivity extends Activity {
         for(Store.Duty d:pending) selected.add(d.id);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setLayoutDirection(dir());box.setPadding(dp(14),dp(8),dp(14),dp(8));
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        AlertDialog dlg=new AlertDialog.Builder(this)
+        AlertDialog dlg=dlgBuilder()
             .setTitle(tr("معاينة مشرفي البوابة ("+pending.size()+")")).setView(sv)
             .setPositiveButton(tr("إدخال المحدد وضبط التنبيه"),null)
             .setNegativeButton(tr("إلغاء"),null).create();
@@ -2312,7 +2333,7 @@ public class MainActivity extends Activity {
                 LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
                 card.setBackgroundColor(C_CARD);card.setPadding(dp(10),dp(8),dp(10),dp(8));
                 LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(8),0,dp(8));card.setLayoutParams(cp);
-                CheckBox cb=new CheckBox(this);
+                CheckBox cb=styledCheckBox();
                 cb.setText(tr(d.date+(d.dayName.isEmpty()?"":" ("+Lang.storedDay(d.dayName)+")")+" — "+d.teacher));
                 cb.setTextSize(16);cb.setChecked(selected.contains(d.id));
                 cb.setOnCheckedChangeListener((b,chk)->{if(chk)selected.add(d.id);else selected.remove(d.id);});
@@ -2324,7 +2345,7 @@ public class MainActivity extends Activity {
                     LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setLayoutDirection(dir());form.setPadding(dp(20),dp(8),dp(20),dp(8));
                     EditText teacher=field(form,"اسم المشرف",d.teacher);
                     EditText date=field(form,"التاريخ (yyyy-MM-dd)",d.date);
-                    new AlertDialog.Builder(this).setTitle(tr("تعديل مهمة الإشراف")).setView(form)
+                    dlgBuilder().setTitle(tr("تعديل مهمة الإشراف")).setView(form)
                         .setPositiveButton(tr("حفظ"),(d2,w2)->{
                             d.teacher=teacher.getText().toString().trim();
                             d.date=date.getText().toString().trim();
@@ -2496,7 +2517,7 @@ public class MainActivity extends Activity {
         form.addView(tvRaw(subjectName(e.subject)+" — "+e.classes+"  •  "+Lang.dayLabel(e.day)+" "+Store.fmt(e.start),15,C_TEXT,true));
         EditText note=input("مثال: واجب / اختبار قصير / اجتماع");
         note.setSingleLine(false);note.setText(e.notes);form.addView(note);
-        new AlertDialog.Builder(this).setTitle(tr("📝 ملاحظة الحصة")).setView(form)
+        dlgBuilder().setTitle(tr("📝 ملاحظة الحصة")).setView(form)
             .setPositiveButton(tr("حفظ"),(d,w)->{
                 for(Store.Entry x:entries)if(x.id==e.id)x.notes=note.getText().toString().trim();
                 Store.save(this,entries);refresh();
@@ -2522,7 +2543,7 @@ public class MainActivity extends Activity {
             c.addView(tvRaw(tr(v.kind)+" — "+subjectName(v.subject)+" — "+v.classes,16,C_TEXT,true));
             c.addView(tvRaw(v.date+"  •  "+Store.fmt(v.start)+"–"+Store.fmt(v.end)+"  •  "+dispTeacher(v.teacher)+
                 (v.withTeacher.isEmpty()?"":tr("  •  مع: ")+v.withTeacher),13,C_MUTED,false));
-            if(!v.notes.isEmpty())c.addView(tvRaw("📝 "+v.notes,13,ORANGE,false));
+            if(!v.notes.isEmpty())c.addView(tvRaw("📝 "+v.notes,13,accentText(ORANGE),false));
             if(!homeOnly){
                 Button del=ghostBtn("حذف",RED);
                 del.setLayoutParams(fullW(42));
@@ -2560,16 +2581,16 @@ public class MainActivity extends Activity {
         Button dateB=ghostBtn("",PURPLE);dateB.setLayoutParams(fullW(48));
         Runnable updDate=()->dateB.setText(tr("التاريخ: ")+String.format(Locale.US,"%04d-%02d-%02d",ymd[0],ymd[1]+1,ymd[2]));
         updDate.run();form.addView(dateB);
-        dateB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;updDate.run();},ymd[0],ymd[1],ymd[2]).show());
+        dateB.setOnClickListener(v->new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;updDate.run();},ymd[0],ymd[1],ymd[2]).show());
         LinearLayout timeRow=rowL();
         Button startB=ghostBtn("",NAVY),endB=ghostBtn("",TEAL);
         Runnable upd=()->{startB.setText(tr("البداية: "+Store.fmt(times[0])));endB.setText(tr("النهاية: "+Store.fmt(times[1])));};
         upd.run();timeRow.addView(startB);timeRow.addView(endB);form.addView(timeRow);
-        startB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
-        endB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
+        startB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
+        endB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
         EditText notes=input("ملاحظات (اختياري)");form.addView(notes);
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("🔄 تسجيل حصة احتياطي / تبديل")).setView(sv)
+        dlgBuilder().setTitle(tr("🔄 تسجيل حصة احتياطي / تبديل")).setView(sv)
             .setPositiveButton(tr("حفظ وضبط التنبيه"),(d,w)->{
                 String t=teacher.getText().toString().trim(),s=subject.getText().toString().trim(),cl=classes.getText().toString().trim();
                 if(t.isEmpty()||s.isEmpty()||cl.isEmpty()||times[1]<=times[0]){
@@ -2599,7 +2620,8 @@ public class MainActivity extends Activity {
     }
     void writeBackup(Uri uri){
         try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
-            out.write(Store.exportJson(this).getBytes("UTF-8"));
+            String js=Store.exportJson(this);if(js==null)throw new Exception("export");
+            out.write(js.getBytes("UTF-8"));
             Toast.makeText(this,tr("تم حفظ النسخة الاحتياطية ✅"),Toast.LENGTH_LONG).show();
         }catch(Exception e){Toast.makeText(this,tr("تعذّر حفظ النسخة الاحتياطية"),Toast.LENGTH_LONG).show();}
     }
@@ -2613,17 +2635,16 @@ public class MainActivity extends Activity {
     void readBackup(Uri uri){
         try{
             StringBuilder sb=new StringBuilder();
-            try(InputStream in=getContentResolver().openInputStream(uri)){
-                byte[] buf=new byte[8192];int n;
-                while((n=in.read(buf))>0)sb.append(new String(buf,0,n,"UTF-8"));
+            try(java.io.BufferedReader br=new java.io.BufferedReader(new java.io.InputStreamReader(getContentResolver().openInputStream(uri),"UTF-8"))){
+                char[] buf=new char[8192];int n;while((n=br.read(buf))>0)sb.append(buf,0,n);
             }
             String json=sb.toString();
-            new AlertDialog.Builder(this).setTitle(tr("↩ استعادة نسخة احتياطية"))
+            dlgBuilder().setTitle(tr("↩ استعادة نسخة احتياطية"))
                 .setMessage(tr("ستستبدل الاستعادة الحصص والإشراف والاحتياطي والإعدادات الحالية بمحتوى النسخة. هل تتابع؟"))
                 .setPositiveButton(tr("استعادة"),(d,w)->{
                     int n=Store.importJson(this,json);
                     if(n<0){Toast.makeText(this,tr("ملف النسخة غير صالح"),Toast.LENGTH_LONG).show();return;}
-                    Lang.init(this);scheduleAllAsync();rebuildInPlace();
+                    Lang.init(this);entries=Store.load(this);stuUndoStack.clear();scheduleAllAsync();rebuildInPlace();
                     Toast.makeText(this,tr("تمت الاستعادة: "+n+" حصة ✅"),Toast.LENGTH_LONG).show();})
                 .setNegativeButton(tr("إلغاء"),null).show();
         }catch(Exception e){Toast.makeText(this,tr("تعذّرت قراءة ملف النسخة"),Toast.LENGTH_LONG).show();}
@@ -2657,9 +2678,9 @@ public class MainActivity extends Activity {
         DonutView donut=new DonutView((float)pres/total,(float)abs/total);
         donutRow.addView(donut,new LinearLayout.LayoutParams(iconDp(130,160),iconDp(130,160)));
         LinearLayout legend=col();legend.setPaddingRelative(dp(14),0,0,0);
-        legend.addView(tv("✓ حاضر: "+pres,15,GREEN,true));
-        legend.addView(tv("× غائب: "+abs,15,RED,true));
-        legend.addView(tv("⏰ متأخر: "+late,15,GOLD,true));
+        legend.addView(tv("✓ حاضر: "+pres,15,accentText(GREEN),true));
+        legend.addView(tv("× غائب: "+abs,15,accentText(RED),true));
+        legend.addView(tv("⏰ متأخر: "+late,15,accentText(GOLD),true));
         donutRow.addView(legend,new LinearLayout.LayoutParams(0,-2,1));
         ac.addView(donutRow);
         ac.addView(statBar(tr("✓ حاضر"),pres,total,GREEN,animate));
@@ -2718,9 +2739,11 @@ public class MainActivity extends Activity {
         List<String> cls=classesList();if(cls.isEmpty())cls.add("—");
         sp.setAdapter(spinnerAdapter(cls));
         int idx=cls.indexOf(current);if(idx>=0)sp.setSelection(idx);
+        final boolean[] firstSel={idx<0};
         sp.setBackground(roundStroke(C_CARD,14,C_LINE));sp.setPadding(dp(10),dp(8),dp(10),dp(8));
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?>p,View v,int pos,long id){
+                if(firstSel[0]){firstSel[0]=false;return;}
                 String v2=cls.get(pos);if(!v2.equals(current))onPick.accept(v2);}
             public void onNothingSelected(AdapterView<?>p){}});
         return sp;
@@ -2737,9 +2760,11 @@ public class MainActivity extends Activity {
         List<String> opts=new ArrayList<>();opts.add(tr("— لم أختر بعد —"));opts.addAll(teachersList());
         sp.setAdapter(spinnerAdapter(opts));
         int idx=teachersList().indexOf(me);sp.setSelection(idx<0?0:idx+1);
+        final boolean[] firstMe={idx<0&&!me.isEmpty()};
         sp.setBackground(roundStroke(C_CARD,14,C_LINE));sp.setPadding(dp(10),dp(8),dp(10),dp(8));
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?>p,View v,int pos,long id){
+                if(firstMe[0]){firstMe[0]=false;return;}
                 String v2=pos==0?"":teachersList().get(pos-1);
                 if(!v2.equals(Store.myTeacher(MainActivity.this))){
                     Store.setMyTeacher(MainActivity.this,v2);scheduleAllAsync();
@@ -2810,7 +2835,7 @@ public class MainActivity extends Activity {
         Button dateB=ghostBtn("",TEAL);dateB.setText(tr("التاريخ: ")+attDate);
         dateB.setOnClickListener(v->{
             String[] pp=attDate.split("-");
-            new DatePickerDialog(this,(dp2,y,m,d)->{
+            new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{
                 attDate=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);loadAttMarks();showTabInPlace();
             },Integer.parseInt(pp[0]),Integer.parseInt(pp[1])-1,Integer.parseInt(pp[2])).show();});
         EditText subj=input("المادة (اختياري)");subj.setText(attSubject);
@@ -2871,7 +2896,7 @@ public class MainActivity extends Activity {
         for(String n:Store.students(this,cls))sb.append(n).append("\n");
         names.setText(sb.toString());form.addView(names);
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("👥 طلاب الفصل "+cls)).setView(sv)
+        dlgBuilder().setTitle(tr("👥 طلاب الفصل "+cls)).setView(sv)
             .setPositiveButton(tr("حفظ الأسماء"),(d,w)->{
                 List<String> out=new ArrayList<>();
                 for(String line:names.getText().toString().split("\n")){
@@ -2929,7 +2954,7 @@ public class MainActivity extends Activity {
                   .append(tr("غياب ")).append(e.getValue()[0]).append(tr("، تأخر ")).append(e.getValue()[1]).append("\n");
         if(sb.toString().endsWith(")\n"))sb.append(tr("لا غياب ولا تأخر هذا الأسبوع 🎉"));
         final String text=sb.toString();
-        new AlertDialog.Builder(this).setTitle(tr("📋 تقرير الأسبوع"))
+        dlgBuilder().setTitle(tr("📋 تقرير الأسبوع"))
             .setMessage(text)
             .setPositiveButton(tr("مشاركة"),(d,w)->{
                 Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
@@ -2989,7 +3014,7 @@ public class MainActivity extends Activity {
     void gradeDialog(){
         List<String> students=Store.students(this,gradeClass);
         if(students.isEmpty()){
-            new AlertDialog.Builder(this).setTitle(tr("📝 الدرجات"))
+            dlgBuilder().setTitle(tr("📝 الدرجات"))
                 .setMessage(tr("أضف أسماء طلاب الفصل أولًا من قسم الحضور."))
                 .setPositiveButton(tr("إضافة الأسماء"),(d,w)->studentListDialog(gradeClass))
                 .setNegativeButton(tr("إلغاء"),null).show();
@@ -3010,7 +3035,7 @@ public class MainActivity extends Activity {
             row.addView(sc);form.addView(row);inputs.put(n,sc);
         }
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("📝 تسجيل اختبار — "+gradeClass)).setView(sv)
+        dlgBuilder().setTitle(tr("📝 تسجيل اختبار — "+gradeClass)).setView(sv)
             .setPositiveButton(tr("حفظ الدرجات"),(d,w)->{
                 String t=title.getText().toString().trim();
                 double max=10;try{max=Double.parseDouble(maxF.getText().toString().trim());}catch(Exception ignored){}
@@ -3057,7 +3082,7 @@ public class MainActivity extends Activity {
               .append(String.format(Locale.US,"%.1f%%",e.getValue()[0]/e.getValue()[1]))
               .append(" (").append((int)e.getValue()[1]).append(tr(" اختبار")).append(")\n");
         final String text=sb.toString();
-        new AlertDialog.Builder(this).setTitle(tr("📊 متوسطات الطلاب")).setMessage(text)
+        dlgBuilder().setTitle(tr("📊 متوسطات الطلاب")).setMessage(text)
             .setPositiveButton(tr("مشاركة"),(d,w)->{
                 Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT,text);
@@ -3168,11 +3193,11 @@ public class MainActivity extends Activity {
             dateEndB.setText(tr("إلى تاريخ (نهاية العطلة/الإجازة): ")+String.format(Locale.US,"%04d-%02d-%02d",ymdEnd[0],ymdEnd[1]+1,ymdEnd[2]));};
         upd.run();form.addView(dateB);form.addView(dateEndB);
         form.addView(tv("العطلة المطولة والإجازة القومية والإجازة تنزل تلقائيًا في «العطل والإجازات» بإعدادات البرنامج وتتفعّل في حضور وغياب الطلاب (أيامها لا تُحتسب حضورًا أو غيابًا).",12,C_MUTED,false));
-        dateB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;
+        dateB.setOnClickListener(v->new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;
             if(String.format(Locale.US,"%04d-%02d-%02d",ymdEnd[0],ymdEnd[1]+1,ymdEnd[2])
                 .compareTo(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d))<0){ymdEnd[0]=y;ymdEnd[1]=m;ymdEnd[2]=d;}
             upd.run();},ymd[0],ymd[1],ymd[2]).show());
-        dateEndB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymdEnd[0]=y;ymdEnd[1]=m;ymdEnd[2]=d;upd.run();},ymdEnd[0],ymdEnd[1],ymdEnd[2]).show());
+        dateEndB.setOnClickListener(v->new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{ymdEnd[0]=y;ymdEnd[1]=m;ymdEnd[2]=d;upd.run();},ymdEnd[0],ymdEnd[1],ymdEnd[2]).show());
         Spinner remind=newSpinner();
         String[] ropts={"تنبيه في نفس اليوم","تنبيه قبل يوم","تنبيه قبل 3 أيام","تنبيه قبل أسبوع"};
         int[] rvals={0,1,3,7};
@@ -3180,7 +3205,7 @@ public class MainActivity extends Activity {
         remind.setSelection(1);
         form.addView(tv("التنبيه",14,C_MUTED,true));form.addView(remind);
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("🗓️ حدث في التقويم المدرسي")).setView(sv)
+        dlgBuilder().setTitle(tr("🗓️ حدث في التقويم المدرسي")).setView(sv)
             .setPositiveButton(tr("حفظ وضبط التنبيه"),(d,w)->{
                 String t=title.getText().toString().trim();
                 if(t.isEmpty()){Toast.makeText(this,tr("اكتب عنوان الحدث"),Toast.LENGTH_LONG).show();return;}
@@ -3219,16 +3244,16 @@ public class MainActivity extends Activity {
         Button dateB=ghostBtn("",ORANGE);dateB.setLayoutParams(fullW(48));
         Runnable updD=()->dateB.setText(tr("التاريخ: ")+String.format(Locale.US,"%04d-%02d-%02d",ymd[0],ymd[1]+1,ymd[2]));
         updD.run();form.addView(dateB);
-        dateB.setOnClickListener(v->new DatePickerDialog(this,(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;updD.run();},ymd[0],ymd[1],ymd[2]).show());
+        dateB.setOnClickListener(v->new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{ymd[0]=y;ymd[1]=m;ymd[2]=d;updD.run();},ymd[0],ymd[1],ymd[2]).show());
         LinearLayout timeRow=rowL();
         Button startB=ghostBtn("",NAVY),endB=ghostBtn("",TEAL);
         Runnable upd=()->{startB.setText(tr("البداية: "+Store.fmt(times[0])));endB.setText(tr("النهاية: "+Store.fmt(times[1])));};
         upd.run();timeRow.addView(startB);timeRow.addView(endB);form.addView(timeRow);
-        startB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
-        endB.setOnClickListener(v->new TimePickerDialog(this,(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
+        startB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[0]=h*60+m;upd.run();},times[0]/60,times[0]%60,false).show());
+        endB.setOnClickListener(v->new TimePickerDialog(this,dialogTheme(),(tp,h,m)->{times[1]=h*60+m;upd.run();},times[1]/60,times[1]%60,false).show());
         EditText notes=field(form,"ملاحظات (اختياري)","");
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("🛡️ إضافة مهمة إشراف")).setView(sv)
+        dlgBuilder().setTitle(tr("🛡️ إضافة مهمة إشراف")).setView(sv)
             .setPositiveButton(tr("حفظ وضبط التنبيه"),(d,w)->{
                 String t=teacher.getText().toString().trim();
                 if(t.isEmpty()||times[1]<=times[0]){
@@ -3292,7 +3317,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<nums.size();i++){int w=nums.get(i);
             items[i]=(w==sel?"✓ ":"")+weekSpinnerLabel(w)
                 +(cur!=null&&cur.num==w?"  ● "+tr("الأسبوع الحالي"):"");}
-        new AlertDialog.Builder(this)
+        dlgBuilder()
             .setTitle(tr(attendance?"📅 اختر أسبوع الحضور والغياب":"📅 اختر أسبوع انضباط الصف")
                 +" — "+termLabel(stuTerm))
             .setSingleChoiceItems(items,Math.max(0,nums.indexOf(sel)),
@@ -3325,7 +3350,7 @@ public class MainActivity extends Activity {
             +"   •   "+tr("أسبوع الدراسة ")+week+"/"+Store.totalWeeks(this),14,C_MUTED,false);
         dates.setSingleLine(false);box.addView(dates);
         if(wi.partialHoliday()){
-            TextView hol=tvRaw("🏖 "+tr("فيه أيام إجازة هذا الأسبوع"),13,ORANGE,true);
+            TextView hol=tvRaw("🏖 "+tr("فيه أيام إجازة هذا الأسبوع"),13,accentText(ORANGE),true);
             hol.setSingleLine(false);box.addView(hol);}
         box.addView(statBar(tr("موضع الأسبوع في الفصل"),idx+1,Math.max(1,nums.size()),color,false));
         LinearLayout nav=rowL();
@@ -3490,7 +3515,7 @@ public class MainActivity extends Activity {
         EditText note=field(form,"ملاحظة السلوك (مثال: تعاون ممتاز / تشويش متكرر)",
             recStr(studentRecord(false),"behaviorNotes",name));
         note.setSingleLine(false);note.setMinLines(3);note.setGravity(Gravity.TOP|Gravity.START);
-        new AlertDialog.Builder(this).setTitle(tr("🧭 سلوك — ")+name).setView(form)
+        dlgBuilder().setTitle(tr("🧭 سلوك — ")+name).setView(form)
             .setPositiveButton(tr("حفظ الملاحظة"),(d,w)->{
                 pushUndo("ملاحظة سلوك");
                 String v=note.getText().toString().trim();
@@ -3616,7 +3641,7 @@ public class MainActivity extends Activity {
     }
     /** إجمالي أسابيع الدراسة (من بداية الدراسة لنهايتها دون أسابيع الإجازة الكاملة) ونحن في الأسبوع رقم كم */
     String weekStatusText(){
-        if(!Store.calendarDefined(this))return tr("حدّد أسابيع الفصلين في الإعدادات لفتح قائمة الطلاب");
+        if(!Store.calendarDefined(this))return tr("حدّد أسابيع الفصلين في الإعدادات لفتح متابعة الطلاب");
         int total=Store.totalWeeks(this);
         Store.WeekInfo cur=Store.currentWeek(this);
         if(cur!=null)return tr("📅 نحن في الأسبوع ")+cur.num+tr(" من ")+total+" "+tr("أسبوع دراسة")
@@ -3638,11 +3663,11 @@ public class MainActivity extends Activity {
             hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
             LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
             hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
-            hero.addView(tv("الطلاب",24,Color.WHITE,true));
+            hero.addView(tv("متابعة الطلاب",24,Color.WHITE,true));
             body.addView(hero);
             LinearLayout gate=card();
-            gate.addView(tv("⚠️ حدّد أسابيع الدراسة أولًا",19,ORANGE,true));
-            gate.addView(tv("لا يمكن دخول قائمة الطلاب قبل تحديد أسابيع الدراسة: حدّد في الإعدادات الأسبوع الأول والأخير في الفصل الدراسي الأول، والأسبوع الأول والأخير في الفصل الدراسي الثاني، وأيام العطل والإجازات. سيحسب التطبيق عدد أسابيع الدراسة من بداية الدراسة إلى نهايتها (دون أسابيع الإجازة الكاملة) ويخبرك نحن في الأسبوع رقم كم.",15,C_TEXT,false));
+            gate.addView(tv("⚠️ حدّد أسابيع الدراسة أولًا",19,accentText(ORANGE),true));
+            gate.addView(tv("لا يمكن دخول متابعة الطلاب قبل تحديد أسابيع الدراسة: حدّد في الإعدادات الأسبوع الأول والأخير في الفصل الدراسي الأول، والأسبوع الأول والأخير في الفصل الدراسي الثاني، وأيام العطل والإجازات. سيحسب التطبيق عدد أسابيع الدراسة من بداية الدراسة إلى نهايتها (دون أسابيع الإجازة الكاملة) ويخبرك نحن في الأسبوع رقم كم.",15,C_TEXT,false));
             Button go=primaryBtn("⚙️ الذهاب إلى الإعدادات لتحديد الأسابيع",PURPLE);
             go.setLayoutParams(fullW(54));go.setSingleLine(false);
             go.setOnClickListener(v->{haptic(v);switchTab(5);});
@@ -3664,7 +3689,7 @@ public class MainActivity extends Activity {
         hero.setElevation(dp(6));hero.setPadding(dp(20),dp(18),dp(20),dp(18));
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
         hp.setMargins(0,dp(8),0,dp(12));hero.setLayoutParams(hp);
-        hero.addView(tv("الطلاب",24,Color.WHITE,true));
+        hero.addView(tv("متابعة الطلاب",24,Color.WHITE,true));
         hero.addView(tv("اختر الفصل ثم القسم: الحضور والغياب، أو تقرير انضباط الصف (السلوك والمشاركة والواجب أسبوعيًا من ٥)، أو درجات الكويز والاختبار النهائي",14,Color.argb(235,255,255,255),false));
         hero.addView(tvRaw(weekStatusText(),15,Color.WHITE,true));
         body.addView(hero);
@@ -3686,7 +3711,7 @@ public class MainActivity extends Activity {
         dateB.setSingleLine(false);dateB.setEllipsize(null);dateB.setMinHeight(dp(52));
         dateB.setOnClickListener(v->{
             String[] pp=stuDate.split("-");
-            new DatePickerDialog(this,(dp2,y,m,d)->{
+            new DatePickerDialog(this,dialogTheme(),(dp2,y,m,d)->{
                 stuDate=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);
                 stuAttWeek=Store.weekOfDate(MainActivity.this,stuDate);Store.setAttWeek(MainActivity.this,stuAttWeek);
                 Calendar pc=Store.parseDate(stuDate);
@@ -3793,7 +3818,7 @@ public class MainActivity extends Activity {
             dayRow.addView(db);}
         sum.addView(dayRow);
         {String holToday=Store.holidayNameOn(this,stuDate);
-         if(!holToday.isEmpty())sum.addView(tvRaw("🏖 "+tr("هذا اليوم إجازة: ")+holToday+" — "+tr("لا يُحتسب حضورًا أو غيابًا"),13,ORANGE,true));}
+         if(!holToday.isEmpty())sum.addView(tvRaw("🏖 "+tr("هذا اليوم إجازة: ")+holToday+" — "+tr("لا يُحتسب حضورًا أو غيابًا"),13,accentText(ORANGE),true));}
         // إجراءات سريعة
         LinearLayout qa1=rowL();
         Button allPresent=primaryBtn("✓ الكل حاضر",GREEN);
@@ -3975,12 +4000,12 @@ public class MainActivity extends Activity {
         form.addView(tv("ملاحظة عن الطالب في السلوك والمشاركة والواجب — الأسبوع "+stuWeek,14,C_MUTED,false));
         EditText note=field(form,"اكتب ملاحظة عن الطالب (مثال: مشاركة ممتازة / لم يحضر الواجب / يحتاج متابعة)",existing);
         note.setSingleLine(false);note.setMinLines(3);note.setGravity(Gravity.TOP|Gravity.START);
-        AlertDialog.Builder b=new AlertDialog.Builder(this)
+        AlertDialog.Builder b=dlgBuilder()
             .setTitle(tr("📝 ملاحظة — ")+name).setView(form)
             .setPositiveButton(tr("حفظ الملاحظة"),(d,w)->{
                 String v=note.getText().toString().trim();
                 if(v.isEmpty()&&!existing.isEmpty()){
-                    new AlertDialog.Builder(this).setTitle(tr("حذف الملاحظة"))
+                    dlgBuilder().setTitle(tr("حذف الملاحظة"))
                         .setMessage(tr("هل تريد حذف ملاحظة ")+name+tr(" في الأسبوع ")+stuWeek+"؟")
                         .setPositiveButton(tr("نعم، احذف"),(d2,w2)->{
                             pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,"");
@@ -3994,7 +4019,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this,tr("حُفظت الملاحظة")+" ✓",Toast.LENGTH_SHORT).show();})
             .setNegativeButton(tr("إلغاء"),null);
         if(!existing.isEmpty())b.setNeutralButton(tr("حذف الملاحظة"),(d,w)->{
-            new AlertDialog.Builder(this).setTitle(tr("حذف الملاحظة"))
+            dlgBuilder().setTitle(tr("حذف الملاحظة"))
                 .setMessage(tr("هل تريد حذف ملاحظة ")+name+tr(" في الأسبوع ")+stuWeek+"؟")
                 .setPositiveButton(tr("نعم، احذف"),(d2,w2)->{
                     pushUndo("ملاحظة أسبوعية");weeklyNotePut(name,"");
@@ -4220,7 +4245,7 @@ public class MainActivity extends Activity {
                 row.addView(minus);row.addView(val);row.addView(plus);
                 detailsW.addView(row);
             }
-            final TextView noteTv=tvRaw("",13,ORANGE,false);
+            final TextView noteTv=tvRaw("",13,accentText(ORANGE),false);
             {org.json.JSONObject nsc=wkRec==null?null:wkRec.optJSONObject("scores");
              org.json.JSONObject nst=nsc==null?null:nsc.optJSONObject(name);
              String nv=nst==null?"":nst.optString("note","");
@@ -4247,7 +4272,7 @@ public class MainActivity extends Activity {
         LinearLayout head=card();
         head.addView(tv("📝 درجات الكويز والاختبار النهائي",17,C_TEXT,true));
         head.addView(tv("كل فصل دراسي منفصل: ميدتيرمان، وكل ميدتيرم كويزان واختبار نهائي واحد",13,C_MUTED,false));
-        head.addView(tvRaw(termLabel(stuTerm),15,BLUE,true));
+        head.addView(tvRaw(termLabel(stuTerm),15,accentText(BLUE),true));
         LinearLayout r2=rowL();
         for(int m=1;m<=2;m++){final int mm=m;
             Button b=stuMidterm==m?primaryBtn("ميدتيرم "+m,TEAL):ghostBtn("ميدتيرم "+m,TEAL);
@@ -4258,7 +4283,7 @@ public class MainActivity extends Activity {
             r2.addView(b);}
         head.addView(r2);
         org.json.JSONObject rec=examRecord(stuTerm,stuMidterm,false);
-        head.addView(tv("درجة كل كويز من ٢٠، ودرجة الاختبار النهائي من ٤٠",14,TEAL,true));
+        head.addView(tv("درجة كل كويز من ٢٠، ودرجة الاختبار النهائي من ٤٠",14,accentText(TEAL),true));
         stuUndoBtn=ghostBtn("↩ تراجع",PURPLE);
         stuUndoBtn.setLayoutParams(fullW(46));
         stuUndoBtn.setEnabled(!stuUndoStack.isEmpty());
@@ -4373,7 +4398,7 @@ public class MainActivity extends Activity {
     void newClassDialog(){
         LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
         EditText name=field(form,"اسم الفصل (مثال: 11A)","");
-        new AlertDialog.Builder(this).setTitle(tr("＋ فصل جديد")).setView(form)
+        dlgBuilder().setTitle(tr("＋ فصل جديد")).setView(form)
             .setPositiveButton(tr("إضافة"),(d,w)->{
                 String n=name.getText().toString().trim();
                 if(n.isEmpty()){Toast.makeText(this,tr("اكتب اسم الفصل"),Toast.LENGTH_SHORT).show();return;}
@@ -4387,7 +4412,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,tr("اختر فصلًا أولًا"),Toast.LENGTH_LONG).show();return;}
         LinearLayout form=col();form.setLayoutDirection(dir());form.setPadding(dp(20),dp(10),dp(20),dp(10));
         EditText name=field(form,"اسم الطالب","");
-        new AlertDialog.Builder(this).setTitle(tr("＋ إضافة طالب — "+stuClass)).setView(form)
+        dlgBuilder().setTitle(tr("＋ إضافة طالب — "+stuClass)).setView(form)
             .setPositiveButton(tr("إضافة"),(d,w)->{
                 String n=name.getText().toString().trim();
                 if(n.isEmpty())return;
@@ -4428,7 +4453,7 @@ public class MainActivity extends Activity {
         }
         box.addView(tv("بعد القراءة ستظهر معاينة قابلة للتعديل بعدد الأسماء، ولن يُحفظ شيء دون تأكيدك.",12,C_MUTED,false));
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        dlg[0]=new AlertDialog.Builder(this).setView(sv).setNegativeButton(tr("إلغاء"),null).create();
+        dlg[0]=dlgBuilder().setView(sv).setNegativeButton(tr("إلغاء"),null).create();
         dlg[0].show();
     }
     void launchStudentNamesImport(int source){ // 0 كاميرا 1 صورة 2 PDF 3 نصي 4 Excel
@@ -4477,7 +4502,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(()->{pd.dismiss();previewStudentNames(names,text);});
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت القراءة"))
+                    dlgBuilder().setTitle(tr("تعذّرت القراءة"))
                         .setMessage(tr("حدث خطأ أثناء قراءة الصورة. جرّب صورة أوضح بإضاءة جيدة ودون ميل."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
@@ -4532,7 +4557,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(()->{pd.dismiss();previewStudentNames(result,rawText);});
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت قراءة PDF"))
+                    dlgBuilder().setTitle(tr("تعذّرت قراءة PDF"))
                         .setMessage(tr("لم نتمكن من قراءة هذا الملف. جرّب ملف PDF أصلي أو صورة مطبوعة واضحة للقائمة."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
@@ -4626,12 +4651,12 @@ public class MainActivity extends Activity {
             ScrollView sv=new ScrollView(this);
             TextView t=tv("لم نستخرج أسماء طلاب من هذا المصدر.\n\nنصائح: صورة مستقيمة بإضاءة جيدة، القائمة تملأ الصورة، وخط مطبوع أو واضح، واسم في كل سطر.\n\nالنص المقروء:\n"+(rawText==null||rawText.trim().isEmpty()?"(لا شيء)":rawText.trim()),15,C_TEXT,false);
             t.setPadding(dp(18),dp(12),dp(18),dp(12));sv.addView(t);
-            new AlertDialog.Builder(this).setTitle(tr("نتيجة القراءة")).setView(sv)
+            dlgBuilder().setTitle(tr("نتيجة القراءة")).setView(sv)
                 .setPositiveButton(tr("حسنًا"),null).show();
             return;
         }
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(18),dp(10),dp(18),dp(10));
-        TextView count=tv("",16,GREEN,true);box.addView(count);
+        TextView count=tv("",16,accentText(GREEN),true);box.addView(count);
         box.addView(tv("راجع كل الأسماء المستخرجة وصحّح أي اسم أو احذف سطره قبل الحفظ (اسم في كل سطر):",13,C_MUTED,false));
         EditText namesEd=new EditText(this);
         namesEd.setText(String.join("\n",names));
@@ -4662,12 +4687,12 @@ public class MainActivity extends Activity {
         int idx=opts.indexOf(stuClass);if(idx>=0)classSp.setSelection(idx);
         box.addView(classSp);
         EditText newClass=field(box,"أو اكتب اسم فصل جديد (مثال: 11A)","");
-        CheckBox replace=new CheckBox(this);
+        CheckBox replace=styledCheckBox();
         replace.setText(tr("استبدال قائمة طلاب الفصل الحالية (بدل الإضافة إليها)"));
         replace.setTextColor(C_TEXT);replace.setTextSize(14);
         box.addView(replace);
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        AlertDialog dlg=new AlertDialog.Builder(this)
+        AlertDialog dlg=dlgBuilder()
             .setTitle(tr("معاينة أسماء الطلاب ("+names.size()+")")).setView(sv)
             .setPositiveButton(tr("حفظ الأسماء"),null)
             .setNegativeButton(tr("إلغاء"),null).create();
@@ -4724,7 +4749,7 @@ void importStudentNamesExcel(Uri uri){
                 runOnUiThread(()->{pd.dismiss();previewExcelImport(sheets);});
             }catch(Exception e){
                 runOnUiThread(()->{pd.dismiss();
-                    new AlertDialog.Builder(this).setTitle(tr("تعذّرت قراءة Excel"))
+                    dlgBuilder().setTitle(tr("تعذّرت قراءة Excel"))
                         .setMessage(tr("لم نتمكن من قراءة هذا الملف. تأكد أنه ملف Excel ‏(xlsx أو xls) وفيه شيت لكل فصل وعمود لأسماء الطلاب."))
                         .setPositiveButton(tr("حسنًا"),null).show();});
             }
@@ -4734,13 +4759,13 @@ void importStudentNamesExcel(Uri uri){
     void previewExcelImport(List<ExcelImport.Sheet> sheets){
         int total=0; for(ExcelImport.Sheet sh:sheets) total+=sh.names.size();
         if(sheets.isEmpty()||total==0){
-            new AlertDialog.Builder(this).setTitle(tr("نتيجة القراءة"))
+            dlgBuilder().setTitle(tr("نتيجة القراءة"))
                 .setMessage(tr("لم نستخرج أسماء طلاب من هذا الملف. تأكد أن كل شيت لفصل واحد وفيه عمود «اسم الطالب» واسم في كل سطر."))
                 .setPositiveButton(tr("حسنًا"),null).show();
             return;
         }
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(18),dp(10),dp(18),dp(10));
-        TextView summary=tv("",16,GREEN,true);box.addView(summary);
+        TextView summary=tv("",16,accentText(GREEN),true);box.addView(summary);
         box.addView(tv("كل شيت في الملف فصل. راجع أسماء كل شيت وعدّلها، واختر الفصل الذي ستُضاف إليه (اسم الشيت افتراضيًا)، وألغِ تحديد أي شيت لا تريده:",13,C_MUTED,false));
         List<String> existing=classesList();
         final List<CheckBox> checks=new ArrayList<>();
@@ -4756,12 +4781,12 @@ void importStudentNamesExcel(Uri uri){
         for(ExcelImport.Sheet sh:sheets){
             LinearLayout c=card();c.setPadding(dp(16),dp(12),dp(16),dp(12));
             LinearLayout head=rowL();
-            CheckBox cb=new CheckBox(this);
+            CheckBox cb=styledCheckBox();
             cb.setChecked(!sh.names.isEmpty());
             cb.setText(tr("شيت «")+sh.name+"»");
             cb.setTextColor(C_TEXT);cb.setTextSize(17);
             head.addView(cb,new LinearLayout.LayoutParams(0,-2,1));
-            TextView cnt=tv("",14,GREEN,true);head.addView(cnt);
+            TextView cnt=tv("",14,accentText(GREEN),true);head.addView(cnt);
             c.addView(head);
             c.addView(tv("الفصل الذي ستُضاف إليه أسماء هذا الشيت:",13,C_MUTED,false));
             List<String> opts=new ArrayList<>(existing);
@@ -4794,13 +4819,13 @@ void importStudentNamesExcel(Uri uri){
             checks.add(cb);spinners.add(sp);editors.add(ed);counts.add(cnt);
             box.addView(c);
         }
-        CheckBox replace=new CheckBox(this);
+        CheckBox replace=styledCheckBox();
         replace.setText(tr("استبدال قائمة طلاب كل فصل حالية (بدل الإضافة إليها)"));
         replace.setTextColor(C_TEXT);replace.setTextSize(14);
         box.addView(replace);
         updSummary.run();
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        AlertDialog dlg=new AlertDialog.Builder(this)
+        AlertDialog dlg=dlgBuilder()
             .setTitle(tr("معاينة Excel — ")+sheets.size()+tr(" شيت، ")+total+tr(" اسمًا")).setView(sv)
             .setPositiveButton(tr("حفظ الأسماء"),null)
             .setNegativeButton(tr("إلغاء"),null).create();
@@ -4852,7 +4877,7 @@ void importStudentNamesExcel(Uri uri){
         EditText score=field(form,"درجة الطالب","");
         score.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         ScrollView sv=new ScrollView(this);sv.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("📝 درجة اختبار — ")+name).setView(sv)
+        dlgBuilder().setTitle(tr("📝 درجة اختبار — ")+name).setView(sv)
             .setPositiveButton(tr("حفظ الدرجة"),(d,w)->{
                 String t=title.getText().toString().trim();
                 double max=10,sc=-1;
@@ -4926,7 +4951,7 @@ void importStudentNamesExcel(Uri uri){
             lp.setMargins(dp(4),dp(8),dp(4),dp(4));b.setLayoutParams(lp);}
         nav.addView(prevB);nav.addView(skipB);nav.addView(nextB);box.addView(nav);
         box.addView(tv("اكتب الدرجة ثم «التالي» لحفظها والانتقال للطالب التالي. لا يُحفظ شيء دون ضغطك.",12,C_MUTED,false));
-        AlertDialog dlg=new AlertDialog.Builder(this)
+        AlertDialog dlg=dlgBuilder()
             .setTitle(tr("⌨️ إدخال سريع للدرجات")+" — "+stuClass+" — "+termLabel(stuTerm)+tr(" — ميدتيرم ")+stuMidterm)
             .setView(box)
             .setPositiveButton(tr("تم"),(d,w)->showTabInPlace())
@@ -4964,9 +4989,9 @@ void importStudentNamesExcel(Uri uri){
     /** دليل استخدام سريع داخل الإعدادات */
     void userGuideDialog(){
         String[][] steps={
-            {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك الجاية وإشراف اليوم. اضغطه للذهاب للطلاب."},
+            {"🏠 الرئيسية وشريط اليوم","شريط ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك الجاية وإشراف اليوم. اضغطه للذهاب لمتابعة الطلاب."},
             {"🙋 أنا مين؟","من الإعدادات اختر اسمك؛ يعرض التطبيق حصصك ومادتك واختباراتك ويرن الجرس لحصصك فقط."},
-            {"📅 أسابيع الدراسة","من الإعدادات حدّد الأسبوع الأول والأخير لكل فصل والعطل والإجازات (يدويًا أو بصورة). قائمة الطلاب لا تفتح قبل ذلك."},
+            {"📅 أسابيع الدراسة","من الإعدادات حدّد الأسبوع الأول والأخير لكل فصل والعطل والإجازات (يدويًا أو بصورة). متابعة الطلاب لا تفتح قبل ذلك."},
             {"👥 أسماء الطلاب","استورد من كاميرا أو معرض أو PDF أو Excel (شيت لكل فصل) أو اكتبها، مع معاينة قابلة للتعديل قبل الحفظ."},
             {"✓× الحضور والغياب","اختر الفصل الدراسي والأسبوع واليوم، واضغط ✓/× أو اسحب البطاقة. من إشعار الحصة اضغط «سجّل حضور الفصل» ليفتح الفصل واليوم جاهزين."},
             {"⭐ انضباط الصف","سلوك ومشاركة وواجب أسبوعيًا من ٥ مع ملاحظة مكتوبة عن كل طالب تظهر في التقارير."},
@@ -4980,11 +5005,11 @@ void importStudentNamesExcel(Uri uri){
         LinearLayout box=col();box.setLayoutDirection(dir());box.setPadding(dp(20),dp(10),dp(20),dp(10));
         for(String[] st:steps){
             LinearLayout c=card();
-            c.addView(tv(st[0],16,TEAL,true));
+            c.addView(tv(st[0],16,accentText(TEAL),true));
             TextView d=tv(st[1],14,C_TEXT,false);d.setSingleLine(false);c.addView(d);
             box.addView(c);}
         ScrollView sv=new ScrollView(this);sv.addView(box);
-        new AlertDialog.Builder(this).setTitle(tr("📖 دليل الاستخدام السريع"))
+        dlgBuilder().setTitle(tr("📖 دليل الاستخدام السريع"))
             .setView(sv).setPositiveButton(tr("تم"),null).show();
     }
 
@@ -5098,7 +5123,7 @@ void importStudentNamesExcel(Uri uri){
         for(String[] l:lines){
             if(l[1].equals("2")){
                 Paint bg=new Paint();
-                bg.setShader(new LinearGradient(0,0,w,0,NAVY,GREEN,Shader.TileMode.CLAMP));
+                bg.setShader(new LinearGradient(0,0,w,0,NAVY,darken(GREEN,0.35f),Shader.TileMode.CLAMP));
                 cv.drawRect(0,y-62,w,y+18,bg);
                 p.setColor(Color.WHITE);p.setTextSize(44);p.setTypeface(appFontBold);
             }else if(l[1].equals("1")){
@@ -5136,7 +5161,7 @@ void importStudentNamesExcel(Uri uri){
     void checkRepeatedAbsence(String name){
         int n=absenceCountInWeek(stuClass,name,stuAttWeek<1?Store.attWeek(this):stuAttWeek);
         if(n>=3){
-            new AlertDialog.Builder(this).setTitle(tr("⚠️ تنبيه غياب متكرر"))
+            dlgBuilder().setTitle(tr("⚠️ تنبيه غياب متكرر"))
                 .setMessage(name+tr(" غاب ")+n+tr(" مرات في الأسبوع ")+(stuAttWeek<1?Store.attWeek(this):stuAttWeek)
                     +tr(" (الفصل ")+stuClass+").")
                 .setPositiveButton(tr("حسنًا"),null).show();
@@ -5163,7 +5188,7 @@ void importStudentNamesExcel(Uri uri){
         if(names.isEmpty())return wrap;
         LinearLayout c=card();
         c.setBackground(roundStroke(dark?Color.rgb(60,26,26):Color.rgb(254,242,242),18,RED));
-        c.addView(tv("⚠️ تنبيه غياب متكرر — الأسبوع "+week,16,RED,true));
+        c.addView(tv("⚠️ تنبيه غياب متكرر — الأسبوع "+week,16,accentText(RED),true));
         StringBuilder sb=new StringBuilder();
         for(String n:names){if(sb.length()>0)sb.append("  •  ");sb.append(n);}
         c.addView(tvRaw(tr("غاب 3 مرات أو أكثر هذا الأسبوع: ")+sb.toString(),14,C_TEXT,false));
@@ -5317,7 +5342,7 @@ void importStudentNamesExcel(Uri uri){
         for(String[] l:lines){
             if(l[1].equals("2")){
                 Paint bg=new Paint();
-                bg.setShader(new LinearGradient(0,0,w,0,NAVY,GREEN,Shader.TileMode.CLAMP));
+                bg.setShader(new LinearGradient(0,0,w,0,NAVY,darken(GREEN,0.35f),Shader.TileMode.CLAMP));
                 cv.drawRect(0,y-62,w,y+18,bg);
                 p.setColor(Color.WHITE);p.setTextSize(42);p.setTypeface(appFontBold);
             }else if(l[1].equals("1")){
@@ -5648,7 +5673,7 @@ void importStudentNamesExcel(Uri uri){
             "التقويم المدرسي",
             "الاحتياطي والتبديل"};
         final boolean[] checked=new boolean[labels.length];
-        new AlertDialog.Builder(this).setTitle(tr("🗑 مسح مدخلات محددة"))
+        dlgBuilder().setTitle(tr("🗑 مسح مدخلات محددة"))
             .setMultiChoiceItems(Lang.trAll(labels),checked,(d,which,isChecked)->checked[which]=isChecked)
             .setPositiveButton(tr("متابعة المسح"),(d,w)->{
                 List<String> sel=new ArrayList<>();
@@ -5659,7 +5684,7 @@ void importStudentNamesExcel(Uri uri){
                 sb.append(tr("سيتم مسح ما يلي نهائيًا من التطبيق:")).append("\n");
                 for(String x:sel)sb.append("• ").append(x).append("\n");
                 sb.append(tr("لا يمكن التراجع. يُنصح بعمل نسخة احتياطية أولًا من «المزيد»."));
-                new AlertDialog.Builder(this).setTitle(tr("⚠️ تأكيد المسح"))
+                dlgBuilder().setTitle(tr("⚠️ تأكيد المسح"))
                     .setMessage(sb.toString())
                     .setPositiveButton(tr("نعم، امسح المحدد"),(d2,w2)->clearSelectedData(checked))
                     .setNegativeButton(tr("إلغاء"),null).show();
@@ -5698,7 +5723,7 @@ void importStudentNamesExcel(Uri uri){
             Store.putJsonArray(this,"studentRecords",a);
             Store.putJsonArray(this,"weeklyGrades",new org.json.JSONArray());
         }
-        if(c[6])Store.putJsonObject(this,"students",new org.json.JSONObject());
+        stuUndoStack.clear();if(c[6])Store.putJsonObject(this,"students",new org.json.JSONObject());
         if(c[7]){Store.putJsonArray(this,"grades",new org.json.JSONArray());Store.putJsonArray(this,"examGrades",new org.json.JSONArray());}
         if(c[8]){Store.putJsonArray(this,"events",new org.json.JSONArray());Store.saveHolidays(this,new java.util.ArrayList<>());}
         if(c[9])Store.saveCovers(this,new ArrayList<>());
@@ -5717,13 +5742,13 @@ void importStudentNamesExcel(Uri uri){
         texts.addView(tv("🔕 كتم تلقائي أثناء الحصص",16,C_TEXT,true));
         texts.addView(tv("يُكتم الهاتف (عدم إزعاج أو اهتزاز) مع بداية حصتك ويرجع صوته بعد نهايتها.",13,C_MUTED,false));
         r.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
-        Switch sw=new Switch(this);sw.setChecked(Store.autoMute(this));
+        Switch sw=styledSwitch();sw.setChecked(Store.autoMute(this));
         sw.setOnCheckedChangeListener((b,chk)->{
             Store.setAutoMute(this,chk);scheduleAllAsync();
             if(chk&&Build.VERSION.SDK_INT>=23){
                 android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
                 if(!nm.isNotificationPolicyAccessGranted())
-                    new AlertDialog.Builder(this).setTitle(tr("🔕 إذن عدم الإزعاج"))
+                    dlgBuilder().setTitle(tr("🔕 إذن عدم الإزعاج"))
                         .setMessage(tr("للكتم الكامل اسمح للتطبيق بالوصول إلى وضع عدم الإزعاج. بدونه سيستخدم وضع الاهتزاز."))
                         .setPositiveButton(tr("فتح الإعدادات"),(d,w)->{
                             try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));}
@@ -5738,10 +5763,10 @@ void importStudentNamesExcel(Uri uri){
         texts2.addView(tv(Store.lockEnabled(this)?"القفل مفعّل: يُطلب عند فتح التطبيق وبعد تركه دقيقة."
             :"احمِ بيانات الطلاب والدرجات برمز، مع البصمة إن توفرت.",13,C_MUTED,false));
         r2.addView(texts2,new LinearLayout.LayoutParams(0,-2,1));
-        Switch lsw=new Switch(this);lsw.setChecked(Store.lockEnabled(this));
+        Switch lsw=styledSwitch();lsw.setChecked(Store.lockEnabled(this));
         lsw.setOnCheckedChangeListener((b,chk)->{
             if(chk)pinDialog();
-            else new AlertDialog.Builder(this).setTitle(tr("🔐 إيقاف القفل"))
+            else dlgBuilder().setTitle(tr("🔐 إيقاف القفل"))
                 .setMessage(tr("سيفتح التطبيق دون رمز أو بصمة. هل تتابع؟"))
                 .setPositiveButton(tr("إيقاف القفل"),(d,w)->{Store.setPin(this,"");rebuildInPlace();})
                 .setNegativeButton(tr("إلغاء"),(d,w)->rebuildInPlace()).show();
@@ -5756,7 +5781,7 @@ void importStudentNamesExcel(Uri uri){
         EditText p2=input("أعد كتابة الرمز");
         p2.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         form.addView(p1);form.addView(p2);
-        new AlertDialog.Builder(this).setTitle(tr("🔐 تعيين رمز القفل")).setView(form)
+        dlgBuilder().setTitle(tr("🔐 تعيين رمز القفل")).setView(form)
             .setPositiveButton(tr("حفظ الرمز"),(d,w)->{
                 String a=p1.getText().toString().trim(),b2=p2.getText().toString().trim();
                 if(a.length()<4||!a.equals(b2)){
