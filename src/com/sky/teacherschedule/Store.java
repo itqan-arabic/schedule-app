@@ -69,6 +69,8 @@ public class Store {
             root.put("attendance",jsonArray(c,"attendance"));
             root.put("studentRecords",jsonArray(c,"studentRecords"));
             root.put("grades",jsonArray(c,"grades"));
+            root.put("weeklyGrades",jsonArray(c,"weeklyGrades"));
+            root.put("examGrades",jsonArray(c,"examGrades"));
             root.put("events",jsonArray(c,"events"));
             JSONObject s=new JSONObject();
             s.put("lead",lead(c));s.put("alertSound",sound(c));s.put("dutyAlert",dutyAlert(c));
@@ -94,6 +96,8 @@ public class Store {
             if(root.has("attendance"))ed.putString("attendance",root.getJSONArray("attendance").toString());
             if(root.has("studentRecords"))ed.putString("studentRecords",root.getJSONArray("studentRecords").toString());
             if(root.has("grades"))ed.putString("grades",root.getJSONArray("grades").toString());
+            if(root.has("weeklyGrades"))ed.putString("weeklyGrades",root.getJSONArray("weeklyGrades").toString());
+            if(root.has("examGrades"))ed.putString("examGrades",root.getJSONArray("examGrades").toString());
             if(root.has("events"))ed.putString("events",root.getJSONArray("events").toString());
             if(root.has("settings")){
                 JSONObject s=root.getJSONObject("settings");
