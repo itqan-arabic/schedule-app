@@ -80,7 +80,7 @@ public class Store {
             root.put("events",jsonArray(c,"events"));
             JSONObject s=new JSONObject();
             s.put("lead",lead(c));s.put("alertSound",sound(c));s.put("dutyAlert",dutyAlert(c));
-            s.put("dutyLead",dutyLead(c));s.put("lessonAlert",lessonAlert(c));s.put("schoolBell",schoolBell(c));
+            s.put("dutyLead",dutyLead(c));s.put("lessonAlert",lessonAlert(c));s.put("schoolBell",schoolBell(c));s.put("autoBackup",autoBackup(c));
             s.put("dark",dark(c));s.put("langEn",langEn(c));
             s.put("myTeacher",myTeacher(c));s.put("appIcon",appIcon(c));s.put("autoMute",autoMute(c));
             s.put("colorTheme",colorTheme(c));s.put("fontSize",fontSize(c));
@@ -112,6 +112,7 @@ public class Store {
                 ed.putInt("dutyLead",s.optInt("dutyLead",15));
                 ed.putBoolean("lessonAlert",s.optBoolean("lessonAlert",true));
                 ed.putBoolean("schoolBell",s.optBoolean("schoolBell",true));
+                ed.putBoolean("autoBackup",s.optBoolean("autoBackup",true));
                 ed.putBoolean("dark",s.optBoolean("dark",false));
                 ed.putBoolean("langEn",s.optBoolean("langEn",false));
                 ed.putString("myTeacher",s.optString("myTeacher",""));
@@ -206,8 +207,14 @@ public class Store {
     public static void setSound(Context c,int v){prefs(c).edit().putInt("alertSound",v).apply();}
     public static boolean dutyAlert(Context c){return prefs(c).getBoolean("dutyAlert",true);}
     public static void setDutyAlert(Context c,boolean v){prefs(c).edit().putBoolean("dutyAlert",v).apply();}
-    public static int dutyLead(Context c){return prefs(c).getInt("dutyLead",15);}
-    public static void setDutyLead(Context c,int v){prefs(c).edit().putInt("dutyLead",v).apply();}
+    /** تنبيه الإشراف ثابت: قبل المهمة بـ10 دقائق دائمًا (بوابة/فسحة/ممرات) */
+    public static int dutyLead(Context c){return 10;}
+    public static void setDutyLead(Context c,int v){prefs(c).edit().putInt("dutyLead",10).apply();}
+    /** نسخ احتياطي تلقائي أسبوعي إلى Downloads/Schedule */
+    public static boolean autoBackup(Context c){return prefs(c).getBoolean("autoBackup",true);}
+    public static void setAutoBackup(Context c,boolean v){prefs(c).edit().putBoolean("autoBackup",v).apply();}
+    public static long lastAutoBackup(Context c){return prefs(c).getLong("lastAutoBackup",0);}
+    public static void setLastAutoBackup(Context c,long v){prefs(c).edit().putLong("lastAutoBackup",v).apply();}
     public static void setLead(Context c,int v){prefs(c).edit().putInt("lead",5).apply();}
     public static List<Entry> load(Context c){
         List<Entry> out=new ArrayList<>();

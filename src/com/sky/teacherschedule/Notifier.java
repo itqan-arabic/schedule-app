@@ -17,6 +17,8 @@ public class Notifier {
         }catch(Exception ex){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);}
     }
     public static void scheduleAll(Context c){
+        scheduleAutoBackup(c);
+        scheduleWidgetTick(c);
         scheduleDuties(c);
         scheduleCovers(c);
         scheduleEvents(c);
@@ -40,14 +42,49 @@ public class Notifier {
             }catch(Exception ex){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);}
         }
     }
-    /** تنبيها إشراف البوابة: 6:00 صباحًا و12:00 قبل الانصراف في تاريخ المهمة. */
+    /** نسخ احتياطي تلقائي أسبوعي: منبّه بعد 7 أيام من آخر نسخة (أو غدًا 8 صباحًا أول مرة).
+        وعند فتح التطبيق يُفحص الاستحقاق أيضًا حتى لا تضيع نسخة إن فات المنبّه. */
+    public static void scheduleAutoBackup(Context c){
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        Intent i=new Intent(c,AlarmReceiver.class);i.putExtra("autobackup",true);
+        PendingIntent pi=PendingIntent.getBroadcast(c,0xba60,i,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        am.cancel(pi);
+        if(!Store.autoBackup(c))return;
+        long last=Store.lastAutoBackup(c);
+        long when;
+        if(last<=0){
+            Calendar cal=Calendar.getInstance();
+            cal.add(Calendar.DAY_OF_YEAR,1);cal.set(Calendar.HOUR_OF_DAY,8);
+            cal.set(Calendar.MINUTE,0);cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0);
+            when=cal.getTimeInMillis();
+        }else when=last+7L*24*3600*1000;
+        if(when<=System.currentTimeMillis())when=System.currentTimeMillis()+3600*1000;
+        setAlarm(c,when,pi);
+    }
+    /** تحديث ويدجت «حصتي الآن» كل دقيقة حتى يتحرك العدّاد (فقط إن وُجد ويدجت) */
+    public static void scheduleWidgetTick(Context c){
+        try{
+            android.appwidget.AppWidgetManager mgr=android.appwidget.AppWidgetManager.getInstance(c);
+            int[] ids=mgr.getAppWidgetIds(new ComponentName(c,NextLessonWidget.class));
+            if(ids.length==0)return;
+            Intent i=new Intent(c,AlarmReceiver.class);i.putExtra("widgettick",true);
+            PendingIntent pi=PendingIntent.getBroadcast(c,0x71c4,i,
+                PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            long now=System.currentTimeMillis();
+            long nextMin=((now/60000)+1)*60000+500;
+            AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+            am.setAndAllowWhileIdle(AlarmManager.RTC,nextMin,pi);
+        }catch(Exception ignored){}
+    }
+    /** تنبيها إشراف البوابة قبل 10 دقائق: 6:05 صباحًا و12:05 قبل الانصراف في تاريخ المهمة. */
     public static void scheduleDuties(Context c){
         if(!Store.dutyAlert(c)) return;
         AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         int morning=6*60+15-Store.dutyLead(c);
         for(Store.Duty d:Store.loadDuties(c)){ if(!mine(c,d.teacher))continue;
             int[][] times;
-            if(d.type==null||d.type.equals("بوابة")) times=new int[][]{{morning/60,morning%60,1},{12,0,2}};
+            if(d.type==null||d.type.equals("بوابة")) times=new int[][]{{morning/60,morning%60,1},{12,5,2}};
             else {int t=Math.max(0,d.start-Store.dutyLead(c)); times=new int[][]{{t/60,t%60,3}};}
             for(int[] t:times){
                 try{

@@ -7,6 +7,15 @@ import android.net.Uri;
 public class AlarmReceiver extends BroadcastReceiver {
     public void onReceive(Context c,Intent i){
         Lang.init(c);
+        if(i.getBooleanExtra("autobackup",false)){
+            final PendingResult pr=goAsync();
+            new Thread(()->{try{AutoBackup.runIfDue(c);}catch(Exception ignored){}
+                Notifier.scheduleAll(c);pr.finish();}).start();
+            return;
+        }
+        if(i.getBooleanExtra("widgettick",false)){
+            NextLessonWidget.updateAll(c);Notifier.scheduleWidgetTick(c);return;
+        }
         if(i.hasExtra("mute")){ applyMute(c,i.getIntExtra("mute",0)==1); Notifier.scheduleAll(c); return; }
         int snd=Store.sound(c); if(snd<0||snd>2)snd=0;
         NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -29,7 +38,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             String type=i.getStringExtra("type");if(type==null)type="بوابة";
             String title=phase==3?Lang.tr("🛡️ إشراف ")+Lang.tr(type)+Lang.tr(" اليوم")
                 :Lang.tr(phase==1?"🚪 مشرف بوابة المدرسة اليوم":"🚪 إشراف البوابة عند الانصراف");
-            String body=Lang.tr("المشرف اليوم: ")+i.getStringExtra("teacher")+" — "+
+            String body=Lang.tr("بعد 10 دقائق — المشرف اليوم: ")+i.getStringExtra("teacher")+" — "+
                 (phase==3?Store.fmt(i.getIntExtra("start",0))+"–"+Store.fmt(i.getIntExtra("end",0))
                 :Lang.tr(phase==1?"إشراف الصباح 6:15–7:00، وإشراف الانصراف من 12:15 حتى مغادرة كل الطلاب"
                          :"إشراف الانصراف يبدأ 12:15 حتى مغادرة كل الطلاب"));
