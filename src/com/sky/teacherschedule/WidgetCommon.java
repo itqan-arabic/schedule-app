@@ -3,6 +3,8 @@ import android.app.*;
 import android.appwidget.*;
 import android.content.*;
 import android.net.Uri;
+import android.os.SystemClock;
+import android.view.View;
 import android.widget.RemoteViews;
 import java.util.*;
 /** ويدجتات قابلة للضبط: معلم مشرف / معلم محدد / فصل محدد — كل نسخة بضبطها المستقل */
@@ -163,9 +165,25 @@ public class WidgetCommon {
         a.put(rec);Store.putJsonArray(c,"studentRecords",a);
     }
 
+    public static int bgRes(Context c){
+        int t=Store.colorTheme(c);
+        if(Store.dark(c))return R.drawable.widget_bg_dark;
+        return t==1?R.drawable.widget_bg_purple:t==2?R.drawable.widget_bg_gold
+            :t==3?R.drawable.widget_bg_pink:R.drawable.widget_bg_light;
+    }
+    public static String supervisionToday(Context c){
+        String today=todayStr();
+        for(Store.Duty d:Store.loadDuties(c))if(d.date.equals(today))
+            return Lang.tr("🛡️ إشراف اليوم: ")+d.teacher+"  •  "+Store.fmt(d.start)+"–"+Store.fmt(d.end);
+        return Lang.tr("🛡️ لا إشراف مسجل اليوم");
+    }
     static RemoteViews build(Context c,int kind,int id){
         Lang.init(c);
         RemoteViews rv=new RemoteViews(c.getPackageName(),R.layout.widget_collection);
+        rv.setInt(R.id.widget_root,"setBackgroundResource",bgRes(c));
+        rv.setTextViewText(R.id.widget_supervision,supervisionToday(c));
+        rv.setTextViewText(R.id.widget_attendance_btn,Lang.tr("✓ الحضور"));
+        rv.setTextViewText(R.id.widget_refresh_btn,Lang.tr("🔄 تحديث"));
         String value=config(c,kind,id);
         String icon=kind==SUP?"🛡️ ":kind==TEACH?"👨‍🏫 ":kind==STUDENTS?"🎓 ":"🏫 ";
         if(value.isEmpty()){
@@ -225,6 +243,22 @@ public class WidgetCommon {
                     +"  •  "+when+"  •  "+Lang.tr("حصص اليوم:")+" "+todayCount);
             }
             rv.setTextViewText(R.id.widget_empty,todayCount==0?Lang.tr("لا حصص اليوم"):"");
+            rv.setViewVisibility(R.id.widget_countdown,View.GONE);
+            if(best!=null){
+                Calendar target=Calendar.getInstance();
+                target.add(Calendar.DAY_OF_YEAR,(best.day-today+7)%7);
+                int tm=current?best.end:best.start;
+                target.set(Calendar.HOUR_OF_DAY,tm/60);target.set(Calendar.MINUTE,tm%60);
+                target.set(Calendar.SECOND,0);target.set(Calendar.MILLISECOND,0);
+                long remain=target.getTimeInMillis()-System.currentTimeMillis();
+                if(remain>0&&remain<86400000L){
+                    rv.setViewVisibility(R.id.widget_countdown,View.VISIBLE);
+                    rv.setChronometer(R.id.widget_countdown,SystemClock.elapsedRealtime()+remain,
+                        Lang.tr(current?"⏳ تنتهي بعد %s":"⏳ تبدأ بعد %s"),true);
+                    if(android.os.Build.VERSION.SDK_INT>=24)
+                        rv.setChronometerCountDown(R.id.widget_countdown,true);
+                }
+            }
         }
         // قائمة قابلة للتمرير: كل حصص اليوم / أسماء الطلاب
         Intent svc=new Intent(c,WidgetListService.class);
@@ -267,6 +301,21 @@ public class WidgetCommon {
         rv.setOnClickPendingIntent(R.id.widget_title,pi);
         rv.setOnClickPendingIntent(R.id.widget_subject,pi);
         rv.setOnClickPendingIntent(R.id.widget_detail,pi);
+        Intent att=new Intent(c,MainActivity.class);
+        att.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        att.putExtra("widgetTab",4);
+        if(kind==STUDENTS&&!value.isEmpty())att.putExtra("widgetStudentClass",value);
+        else if(kind==CLASS&&!value.isEmpty())att.putExtra("widgetStudentClass",value);
+        PendingIntent attPi=PendingIntent.getActivity(c,4000+kind*100000+id,att,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        rv.setOnClickPendingIntent(R.id.widget_attendance_btn,attPi);
+        Intent ref=new Intent(c,kind==SUP?SupervisorWidget.class:kind==TEACH?TeacherWidget.class
+            :kind==STUDENTS?StudentsWidget.class:ClassWidget.class);
+        ref.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+        ref.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,new int[]{id});
+        PendingIntent refPi=PendingIntent.getBroadcast(c,5000+kind*100000+id,ref,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        rv.setOnClickPendingIntent(R.id.widget_refresh_btn,refPi);
         return rv;
     }
 }

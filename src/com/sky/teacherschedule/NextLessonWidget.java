@@ -24,6 +24,9 @@ public class NextLessonWidget extends AppWidgetProvider {
     static RemoteViews build(Context c){
         Lang.init(c);
         RemoteViews rv=new RemoteViews(c.getPackageName(),R.layout.widget_next);
+        rv.setInt(R.id.widget_root,"setBackgroundResource",WidgetCommon.bgRes(c));
+        rv.setTextViewText(R.id.widget_supervision,WidgetCommon.supervisionToday(c));
+        rv.setTextViewText(R.id.widget_attendance_btn,Lang.tr("✓ تسجيل حضور الفصل"));
         Calendar now=Calendar.getInstance();
         int today=now.get(Calendar.DAY_OF_WEEK)-1; // Sun=0
         int nowMin=now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE);
@@ -65,6 +68,18 @@ public class NextLessonWidget extends AppWidgetProvider {
                 :Lang.tr("بعد ")+(nextIn/1440)+Lang.tr(" يوم");
             rv.setTextViewText(R.id.widget_detail,next.teacher+"  •  "+
                 Store.fmt(next.start)+"–"+Store.fmt(next.end)+"  •  "+when);
+            Calendar startCal=Calendar.getInstance();
+            startCal.add(Calendar.DAY_OF_YEAR,(next.day-today+7)%7);
+            startCal.set(Calendar.HOUR_OF_DAY,next.start/60);startCal.set(Calendar.MINUTE,next.start%60);
+            startCal.set(Calendar.SECOND,0);startCal.set(Calendar.MILLISECOND,0);
+            long remain2=startCal.getTimeInMillis()-System.currentTimeMillis();
+            if(remain2>0&&remain2<86400000L){
+                rv.setViewVisibility(R.id.widget_countdown,View.VISIBLE);
+                rv.setChronometer(R.id.widget_countdown,
+                    SystemClock.elapsedRealtime()+remain2,Lang.tr("⏳ تبدأ بعد %s"),true);
+                if(android.os.Build.VERSION.SDK_INT>=24)
+                    rv.setChronometerCountDown(R.id.widget_countdown,true);
+            }
             next=null; // عُرضت كرئيسية فلا تُكرر في سطر القادمة
         }else{
             rv.setTextViewText(R.id.widget_title,Lang.tr("حصتي الآن"));
@@ -79,6 +94,14 @@ public class NextLessonWidget extends AppWidgetProvider {
         Intent open=new Intent(c,MainActivity.class);
         PendingIntent pi=PendingIntent.getActivity(c,7,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         rv.setOnClickPendingIntent(R.id.widget_root,pi);
+        Intent att=new Intent(c,MainActivity.class);
+        att.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        att.putExtra("widgetTab",4);
+        Store.Entry focus=current!=null?current:null;
+        if(focus!=null)for(String cl:WidgetCommon.classSet(focus.classes)){att.putExtra("widgetStudentClass",cl);break;}
+        PendingIntent attPi=PendingIntent.getActivity(c,8,att,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        rv.setOnClickPendingIntent(R.id.widget_attendance_btn,attPi);
         return rv;
     }
 }

@@ -13,10 +13,13 @@ public class Store {
         public long id; public String date="",teacher="",subject="",classes="",kind="احتياطي",withTeacher="",notes="";
         public int start,end;
     }
+    static String coversRaw=null;static List<Cover> coversCache=null;
     public static List<Cover> loadCovers(Context c){
+        String raw=prefs(c).getString("covers","[]");
+        if(coversCache!=null&&raw!=null&&raw.equals(coversRaw))return new ArrayList<>(coversCache);
         List<Cover> out=new ArrayList<>();
         try{
-            JSONArray a=new JSONArray(prefs(c).getString("covers","[]"));
+            JSONArray a=new JSONArray(raw);
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);Cover v=new Cover();
                 v.id=o.optLong("id");v.date=o.optString("date");v.teacher=o.optString("teacher");
                 v.subject=o.optString("subject");v.classes=o.optString("classes");v.kind=o.optString("kind","احتياطي");
@@ -24,7 +27,7 @@ public class Store {
                 v.start=o.optInt("start");v.end=o.optInt("end");out.add(v);}
         }catch(Exception ignored){}
         Collections.sort(out,(x,y)->x.date.equals(y.date)?x.start-y.start:x.date.compareTo(y.date));
-        return out;
+        coversRaw=raw;coversCache=out;return new ArrayList<>(out);
     }
     public static void saveCovers(Context c,List<Cover> list){
         JSONArray a=new JSONArray();
@@ -414,10 +417,13 @@ public class Store {
             StringBuilder b=new StringBuilder();for(byte x:d)b.append(String.format(Locale.US,"%02x",x));return b.toString();
         }catch(Exception e){return "";}
     }
+    static String dutiesRaw=null;static List<Duty> dutiesCache=null;
     public static List<Duty> loadDuties(Context c){
+        String raw=prefs(c).getString("duties","[]");
+        if(dutiesCache!=null&&raw!=null&&raw.equals(dutiesRaw))return new ArrayList<>(dutiesCache);
         List<Duty> out=new ArrayList<>();
         try{
-            JSONArray a=new JSONArray(prefs(c).getString("duties","[]"));
+            JSONArray a=new JSONArray(raw);
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);Duty d=new Duty();
                 d.id=o.optLong("id");d.teacher=o.optString("teacher");
                 d.date=o.optString("date");d.dayName=o.optString("dayName");
@@ -425,7 +431,7 @@ public class Store {
                 d.start=o.optInt("start",375);d.end=o.optInt("end",420);out.add(d);}
         }catch(Exception ignored){}
         Collections.sort(out,(x,y)->x.date.compareTo(y.date));
-        return out;
+        dutiesRaw=raw;dutiesCache=out;return new ArrayList<>(out);
     }
     public static void saveDuties(Context c,List<Duty> list){
         JSONArray a=new JSONArray();
@@ -459,10 +465,19 @@ public class Store {
     public static long lastAutoBackup(Context c){return prefs(c).getLong("lastAutoBackup",0);}
     public static void setLastAutoBackup(Context c,long v){prefs(c).edit().putLong("lastAutoBackup",v).apply();}
     public static void setLead(Context c,int v){prefs(c).edit().putInt("lead",5).apply();}
+    static String entriesRaw=null;static List<Entry> entriesCache=null;
     public static List<Entry> load(Context c){
+        String raw=prefs(c).getString("entries","[]");
+        if(entriesCache!=null&&raw!=null&&raw.equals(entriesRaw)){
+            List<Entry> copy=new ArrayList<>();
+            for(Entry e:entriesCache){Entry n=new Entry();n.id=e.id;n.teacher=e.teacher;n.subject=e.subject;
+                n.classes=e.classes;n.notes=e.notes;n.supervisor=e.supervisor;n.source=e.source;
+                n.day=e.day;n.start=e.start;n.end=e.end;copy.add(n);}
+            return copy;
+        }
         List<Entry> out=new ArrayList<>();
         try{
-            JSONArray a=new JSONArray(prefs(c).getString("entries","[]"));
+            JSONArray a=new JSONArray(raw);
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);Entry e=new Entry();
                 e.id=o.optLong("id");e.teacher=o.optString("teacher");e.subject=o.optString("subject");
                 e.classes=o.optString("classes");e.notes=o.optString("notes");e.supervisor=o.optString("supervisor");e.source=o.optString("source");e.day=o.optInt("day");
@@ -470,7 +485,12 @@ public class Store {
         }catch(Exception ignored){}
         migrateClassSupervisors(out);
         Collections.sort(out,(x,y)-> x.day!=y.day? x.day-y.day : x.start-y.start);
-        return out;
+        entriesRaw=raw;entriesCache=out;
+        List<Entry> copy=new ArrayList<>();
+        for(Entry e:out){Entry n=new Entry();n.id=e.id;n.teacher=e.teacher;n.subject=e.subject;
+            n.classes=e.classes;n.notes=e.notes;n.supervisor=e.supervisor;n.source=e.source;
+            n.day=e.day;n.start=e.start;n.end=e.end;copy.add(n);}
+        return copy;
     }
     /** تنظيف بيانات قديمة: جدول فصل كامل أُدخل باسم مشرف الفصل كأنه معلم (قبل 2.3.1).
         العلامة: معلم واحد له 25+ حصة مستوردة من aSc وكلها لفصل واحد فقط. */

@@ -60,7 +60,9 @@ public class MainActivity extends Activity {
     int statusColorPercent(double pct){return pct<0?C_MUTED:accentText(pct>=75?STATUS_GOOD:pct>=50?STATUS_WARN:STATUS_BAD);}
     int statusColorScore(double v,double max){return max<=0?C_MUTED:statusColorPercent(100*v/max);}
     int tab=0; // 0 الرئيسية 1 جداول الطلاب 2 جداول المعلمين 3 الإشراف 4 الطلاب 5 المزيد
-    int schoolSub=0; // 0 الشبكة 1 القائمة
+    int schoolSub=0; // 0 الشبكة 1 القائمة 2 يوم واحد
+    int schoolDay=-1; String schoolQuery="",schoolSubject=""; int peopleLimit=60;
+    final Map<String,Bitmap> gridCache=new HashMap<>(); int gridDrawToken=0;
     String importKind="general";
     LinearLayout pageBody;
     // تحديث الإعدادات في مكانها دون إعادة تحميل: مراجع عناصر الواجهة الحالية
@@ -178,9 +180,8 @@ public class MainActivity extends Activity {
     Uri cameraUri;
     final android.os.Handler ticker=new android.os.Handler(android.os.Looper.getMainLooper());
     final Runnable tickRun=new Runnable(){public void run(){
-        if(tab==0&&(curScroll==null||curScroll.getScrollY()<400)){final int y=curScroll!=null?curScroll.getScrollY():0;
-            noPageAnim=true;showTab();noPageAnim=false;
-            if(curScroll!=null)curScroll.post(()->curScroll.scrollTo(0,y));}
+        // تحديث خفيف فقط: لا إعادة بناء للرئيسية كل دقيقة (كانت سبب تهنيج)
+        if(tab==0)updateTodayBar();
         ticker.postDelayed(this,60000);}};
 
     int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
@@ -291,7 +292,7 @@ public class MainActivity extends Activity {
         l.setDividerDrawable(d);l.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);return l;}
     LinearLayout card(){
         LinearLayout c=col();c.setBackground(roundStroke(C_CARD,26,C_LINE));
-        c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setElevation(dp(5));
+        c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setElevation(dp(2));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(9),0,dp(9));c.setLayoutParams(p);return c;}
     Button primaryBtn(String s,int bg){
@@ -595,7 +596,7 @@ public class MainActivity extends Activity {
         theme.setPadding(0,0,0,0);
         theme.setContentDescription(dark?tr("الوضع النهاري"):tr("الوضع الليلي"));
         theme.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(34)));
-        theme.setOnClickListener(v->{Store.setDark(this,!dark);rebuildInPlace();});
+        theme.setOnClickListener(v->{Store.setDark(this,!dark);rebuildInPlace();scheduleWidgetUpdate();NextLessonWidget.updateAll(this);});
         header.addView(theme);
         root.addView(header);
         // شريط «اليوم» ثابت أعلى الرئيسية: الأسبوع الحالي وحصتك القادمة وإشراف اليوم
@@ -748,10 +749,10 @@ public class MainActivity extends Activity {
         body.addView(hero);
         LinearLayout seg=rowL();
         seg.setBackground(roundStroke(C_CARD,18,C_LINE));seg.setPadding(dp(5),dp(5),dp(5),dp(5));
-        String[] subs={teachers?"شبكة المعلمين":"شبكة الفصول",teachers?"قائمة المعلمين":"قائمة الفصول"};
-        for(int i=0;i<2;i++){
+        String[] subs={teachers?"شبكة المعلمين":"شبكة الفصول",teachers?"قائمة المعلمين":"قائمة الفصول","📅 يوم واحد"};
+        for(int i=0;i<3;i++){
             final int idx=i;
-            Button b=new Button(this);b.setText(tr(subs[i]));b.setAllCaps(false);b.setTextSize(14);
+            Button b=new Button(this);b.setText(tr(subs[i]));b.setAllCaps(false);b.setTextSize(13);b.setSingleLine(false);
             b.setTypeface(null,Typeface.BOLD);
             boolean sel=schoolSub==i;
             b.setTextColor(sel?Color.WHITE:C_MUTED);
@@ -768,7 +769,9 @@ public class MainActivity extends Activity {
         add.setOnClickListener(v->editDialog(null));
         qa.addView(scan);qa.addView(add);body.addView(qa);
         if(teachers){body.addView(shareMySection());}
+        body.addView(conflictCard());
         if(schoolSub==0)showGridTab(teachers);
+        else if(schoolSub==2)showDayTab(teachers);
         else showPeople(teachers);
     }
     LinearLayout bigSectionCard(String title,String desc,int a,int b,int kind,Runnable go){
@@ -1002,7 +1005,7 @@ public class MainActivity extends Activity {
         TextView d=tv(desc,14,C_MUTED,false);d.setGravity(Gravity.CENTER);c.addView(d);
         return c;
     }
-    void refresh(){entries=Store.load(this);cachedDutyCount=-1;showTabInPlace();}
+    void refresh(){entries=Store.load(this);cachedDutyCount=-1;gridCache.clear();showTabInPlace();}
 
     int todayIndex(){
         int dow=Calendar.getInstance().get(Calendar.DAY_OF_WEEK); // Sun=1
@@ -1014,7 +1017,14 @@ public class MainActivity extends Activity {
         Calendar _now=Calendar.getInstance();
         int _nowMin=_now.get(Calendar.HOUR_OF_DAY)*60+_now.get(Calendar.MINUTE);
         boolean _isCurrent=e.day==todayIndex()&&_nowMin>=e.start&&_nowMin<e.end;
+        boolean _isNext=false;
+        if(e.day==todayIndex()&&e.start>_nowMin){
+            _isNext=true;
+            for(Store.Entry x:entries)if(x.day==e.day&&x.start>_nowMin&&x.start<e.start
+                &&x.teacher.equals(e.teacher)&&x.classes.equals(e.classes)){_isNext=false;break;}
+        }
         if(_isCurrent)c.setBackground(roundStroke(dark?Color.rgb(18,52,44):Color.rgb(220,252,240),22,GREEN));
+        else if(_isNext)c.setBackground(roundStroke(dark?Color.rgb(64,44,10):Color.rgb(255,251,235),22,ORANGE));
         LinearLayout top=rowL();
         View stripe=new View(this);
         stripe.setBackground(round(GridExport.subjectAccent(subjectName(e.subject)),4));
@@ -1030,6 +1040,7 @@ public class MainActivity extends Activity {
         TextView chip=tvRaw(tr(e.classes),12,Color.rgb(50,50,50),true);chip.setGravity(Gravity.CENTER);chip.setBackground(round(GridExport.subjectColor(subjectName(e.subject)),10));chip.setPadding(dp(10),dp(3),dp(10),dp(3));texts.addView(chip);
         texts.addView(tvRaw(dispTeacher(e.teacher),14,C_MUTED,false));
         if(_isCurrent)texts.addView(tv("● الحصة الحالية الآن — تنتهي بعد "+(e.end-_nowMin)+" دقيقة",13,accentText(GREEN),true));
+        else if(_isNext)texts.addView(tv("⏳ الحصة القادمة — تبدأ بعد "+(e.start-_nowMin)+" دقيقة",13,accentText(ORANGE),true));
         if(!e.notes.isEmpty())texts.addView(tvRaw("📝 "+tr(e.notes),13,accentText(ORANGE),false));
         top.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout times=col();times.setGravity(Gravity.CENTER);
@@ -1163,8 +1174,12 @@ public class MainActivity extends Activity {
                 if(gridUpdating||pos<0||pos>=gridOptions.size())return;
                 gridSelected=gridOptions.get(pos);drawMainGrid();}
             public void onNothingSelected(AdapterView<?>p){}});
+        final Runnable[] gdeb=new Runnable[1];
         gridSearch.addTextChangedListener(new TextWatcher(){
-            public void afterTextChanged(Editable e){refreshGridOptions(tab==2);}
+            public void afterTextChanged(Editable e){
+                if(gdeb[0]!=null)ticker.removeCallbacks(gdeb[0]);
+                gdeb[0]=()->refreshGridOptions(tab==2);
+                ticker.postDelayed(gdeb[0],300);}
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             public void onTextChanged(CharSequence s,int a,int b,int c){}});
         refreshGridOptions(teachers);
@@ -1193,14 +1208,165 @@ public class MainActivity extends Activity {
         }
         return wrap;
     }
+    // ===== عرض يوم واحد كبير + فلاتر سريعة + تعارضات =====
+    List<String> allConflicts(){
+        List<String> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+        for(int i=0;i<entries.size();i++)for(int j=i+1;j<entries.size();j++){
+            Store.Entry a=entries.get(i),b=entries.get(j);
+            if(a.day!=b.day||!(a.start<b.end&&b.start<a.end))continue;
+            boolean sameT=!a.teacher.trim().isEmpty()&&a.teacher.trim().equalsIgnoreCase(b.teacher.trim())
+                &&!"class".equals(a.source)&&!"class".equals(b.source);
+            Set<String> sh=new HashSet<>(classSet(a.classes));sh.retainAll(classSet(b.classes));
+            if(!sameT&&sh.isEmpty())continue;
+            String key=a.day+"|"+Math.min(a.id,b.id)+"|"+Math.max(a.id,b.id);
+            if(!seen.add(key))continue;
+            out.add(Lang.dayLabel(a.day)+" "+Store.fmt(Math.max(a.start,b.start))+"–"+Store.fmt(Math.min(a.end,b.end))
+                +" • "+(sameT?dispTeacher(a.teacher):tr("الفصل ")+sh)
+                +" • "+subjectName(a.subject)+" / "+subjectName(b.subject));
+        }
+        return out;
+    }
+    LinearLayout conflictCard(){
+        List<String> cs=allConflicts();
+        LinearLayout c=card();
+        if(cs.isEmpty()){
+            c.setBackground(roundStroke(dark?Color.rgb(18,52,44):Color.rgb(236,253,245),18,GREEN));
+            c.addView(tv("✅ لا تعارضات في الجدول",15,accentText(GREEN),true));
+        }else{
+            c.setBackground(roundStroke(dark?Color.rgb(64,24,24):Color.rgb(255,241,242),18,RED));
+            c.addView(tv("⚠️ تعارضات في الجدول ("+cs.size()+") — معلم أو فصل في حصتين بنفس الوقت",15,accentText(RED),true));
+            int n=0;for(String x:cs){if(n++>=6)break;c.addView(tvRaw("• "+x,13,C_TEXT,false));}
+            if(cs.size()>6)c.addView(tv("…و"+(cs.size()-6)+" تعارضًا آخر",13,C_MUTED,false));
+        }
+        return c;
+    }
+    void showDayTab(boolean teachers){
+        LinearLayout body=pageBody!=null?pageBody:bodyOf(page());
+        if(schoolDay<0)schoolDay=Math.max(0,todayIndex());
+        body.addView(sectionTitle("📅 عرض يوم واحد"));
+        body.addView(tv("ابحث وفلتر بالمادة، وتنقّل بين الأيام بالأسهم أو بالسحب يمينًا ويسارًا على القائمة.",13,C_MUTED,false));
+        EditText q=input(teachers?"ابحث بمعلم أو مادة أو فصل":"ابحث بفصل أو مادة أو معلم");
+        q.setText(schoolQuery);body.addView(q);
+        // فلاتر مواد سريعة
+        LinearLayout chips=col();body.addView(chips);
+        LinkedHashSet<String> subs=new LinkedHashSet<>();
+        for(Store.Entry e:entries)subs.add(subjectName(e.subject));
+        List<String> chipVals=new ArrayList<>();chipVals.add("");chipVals.addAll(subs);
+        LinearLayout crow=null;int ci=0;
+        for(String sv:chipVals){
+            if(ci%3==0){crow=rowL();chips.addView(crow);}
+            final String v=sv;boolean sel=schoolSubject.equals(v);
+            Button b=new Button(this);b.setText(tr(v.isEmpty()?"كل المواد":v));b.setAllCaps(false);
+            b.setTextSize(12);b.setSingleLine(false);b.setTypeface(null,Typeface.BOLD);
+            b.setTextColor(sel?Color.WHITE:C_MUTED);
+            b.setBackground(sel?round(ac2(teachers),14):roundStroke(C_CARD,14,C_LINE));
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(42),1);
+            bp.setMargins(dp(4),dp(4),dp(4),dp(4));b.setLayoutParams(bp);
+            b.setOnClickListener(x->{schoolSubject=v;showTabInPlace();});
+            crow.addView(b);ci++;
+        }
+        // تنقل الأيام
+        LinearLayout nav=rowL();
+        Button prev=ghostBtn("◀ اليوم السابق",ac2(teachers));
+        Button todayB=ghostBtn("📍 اليوم",GREEN);
+        Button next=ghostBtn("اليوم التالي ▶",ac2(teachers));
+        prev.setOnClickListener(v->{schoolDay=(schoolDay+4)%5;showTabInPlace();});
+        next.setOnClickListener(v->{schoolDay=(schoolDay+1)%5;showTabInPlace();});
+        todayB.setOnClickListener(v->{int t=todayIndex();schoolDay=t<0?0:t;showTabInPlace();});
+        nav.addView(prev);nav.addView(todayB);nav.addView(next);body.addView(nav);
+        TextView dh=tv(Lang.dayLabel(schoolDay)+(schoolDay==todayIndex()?"  •  ● اليوم":""),19,C_TEXT,true);
+        dh.setGravity(Gravity.CENTER);body.addView(dh);
+        // الآن/القادمة ضمن الفلتر الحالي لليوم الحقيقي
+        List<Store.Entry> filtered=dayFiltered();
+        if(schoolDay==todayIndex())body.addView(nowNextFor(filtered));
+        LinearLayout listBox=col();body.addView(listBox);
+        if(filtered.isEmpty())listBox.addView(emptyState("لا حصص مطابقة","جرّب تغيير البحث أو المادة أو اليوم"));
+        int shown=0;
+        for(Store.Entry e:filtered){if(shown++>=80)break;listBox.addView(lessonCard(e,true));}
+        if(filtered.size()>80)listBox.addView(tv("عُرضت أول 80 حصة — ضيّق البحث لعرض الباقي",13,C_MUTED,false));
+        // مشاركة صورة الجدول الحالي
+        Button share=primaryBtn("📤 مشاركة الجدول كصورة",TEAL);share.setLayoutParams(fullW(52));
+        share.setOnClickListener(v->imagePreviewDialog("📅 "+gridSelected,timetableBitmap(gridSelected),
+            "timetable-"+gridSelected,"مشاركة الجدول الملون"));
+        body.addView(share);
+        // سحب بين الأيام
+        final float[] downX={0};
+        listBox.setOnTouchListener((v,ev)->{
+            if(ev.getAction()==MotionEvent.ACTION_DOWN)downX[0]=ev.getX();
+            else if(ev.getAction()==MotionEvent.ACTION_UP){
+                float dx=ev.getX()-downX[0];
+                if(Math.abs(dx)>dp(70)){schoolDay=(schoolDay+(dx<0?1:4))%5;showTabInPlace();return true;}
+            }
+            return false;});
+        final Runnable[] deb=new Runnable[1];
+        q.addTextChangedListener(new TextWatcher(){
+            public void afterTextChanged(Editable e){
+                if(deb[0]!=null)ticker.removeCallbacks(deb[0]);
+                deb[0]=()->{schoolQuery=e.toString().trim();showTabInPlace();};
+                ticker.postDelayed(deb[0],350);}
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){}});
+        q.setSelection(q.getText().length());
+    }
+    List<Store.Entry> dayFiltered(){
+        String qq=schoolQuery.toLowerCase(Locale.US);
+        List<Store.Entry> out=new ArrayList<>();
+        for(Store.Entry e:entries){
+            if(e.day!=schoolDay)continue;
+            if(!schoolSubject.isEmpty()&&!subjectName(e.subject).equals(schoolSubject))continue;
+            if(!qq.isEmpty()&&!(e.teacher.toLowerCase(Locale.US).contains(qq)
+                ||e.classes.toLowerCase(Locale.US).contains(qq)
+                ||subjectName(e.subject).toLowerCase(Locale.US).contains(qq)
+                ||e.subject.contains(schoolQuery)))continue;
+            out.add(e);
+        }
+        Collections.sort(out,(x,y)->x.start-y.start);
+        return out;
+    }
+    LinearLayout nowNextFor(List<Store.Entry> todays){
+        Calendar now=Calendar.getInstance();
+        int nowMin=now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE);
+        Store.Entry current=null,next=null;
+        for(Store.Entry e:todays){
+            if(nowMin>=e.start&&nowMin<e.end&&current==null)current=e;
+            if(next==null&&e.start>nowMin)next=e;
+        }
+        LinearLayout c=card();
+        if(current==null&&next==null){
+            c.addView(tv(todays.isEmpty()?"لا حصص اليوم ضمن الفلتر":"انتهت حصص اليوم ضمن الفلتر 🎉",16,C_TEXT,true));
+            return c;
+        }
+        Store.Entry show=current!=null?current:next;final boolean isCur=current!=null;
+        c.setBackground(grad(isCur?Color.rgb(6,95,70):NAVY,isCur?GREEN:Color.rgb(14,116,144)));
+        c.addView(tv(isCur?"● الآن":"⏳ القادمة",13,Color.rgb(191,219,254),true));
+        c.addView(tvRaw(subjectName(show.subject)+" — "+show.classes,22,Color.WHITE,true));
+        c.addView(tvRaw(dispTeacher(show.teacher)+"  •  "+Store.fmt(show.start)+" – "+Store.fmt(show.end),15,Color.rgb(224,242,254),false));
+        final TextView countTv=tv("",16,Color.WHITE,true);c.addView(countTv);
+        final Runnable[] tick=new Runnable[1];
+        tick[0]=()->{if(!countTv.isAttachedToWindow())return;
+            Calendar n2=Calendar.getInstance();
+            long diff=(isCur?show.end:show.start)*60L-(n2.get(Calendar.HOUR_OF_DAY)*3600L+n2.get(Calendar.MINUTE)*60L+n2.get(Calendar.SECOND));
+            if(diff<0)diff=0;
+            countTv.setText(tr(isCur?"⏱ تنتهي بعد ":"⏱ تبدأ بعد ")
+                +String.format(Locale.US,"%d:%02d:%02d",diff/3600,(diff%3600)/60,diff%60));
+            countTv.postDelayed(tick[0],1000);};
+        countTv.post(tick[0]);
+        if(current!=null&&next!=null)
+            c.addView(tvRaw(tr("وبعدها: ")+subjectName(next.subject)+" — "+next.classes+"  •  "+Store.fmt(next.start),13,Color.rgb(224,242,254),false));
+        return c;
+    }
     void showPeople(boolean teachers){
         LinearLayout body=pageBody!=null?pageBody:bodyOf(page());
         body.addView(sectionTitle(teachers?"قائمة المعلمين":"قائمة الفصول"));
         search=input(teachers?"ابحث باسم المعلم أو المادة":"ابحث باسم الفصل أو المادة");
         body.addView(search);
         list=col();body.addView(list);
+        final Runnable[] pdeb=new Runnable[1];
         search.addTextChangedListener(new TextWatcher(){
-            public void afterTextChanged(Editable e){renderPeople(tab==2);}
+            public void afterTextChanged(Editable e){
+                if(pdeb[0]!=null)ticker.removeCallbacks(pdeb[0]);
+                pdeb[0]=()->{peopleLimit=60;renderPeople(tab==2);};
+                ticker.postDelayed(pdeb[0],300);}
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             public void onTextChanged(CharSequence s,int a,int b,int c){}});
         renderPeople(teachers);
@@ -1275,14 +1441,21 @@ public class MainActivity extends Activity {
             c.addView(tv(entries.isEmpty()?"لا توجد حصص بعد.":"لا نتائج مطابقة للبحث.",15,C_MUTED,false));
             list.addView(c);return;
         }
-        int curDay=-1;
+        int curDay=-1;int shownCount=0;
         for(Store.Entry e:shown){
+            if(shownCount++>=peopleLimit)break;
             if(e.day!=curDay){curDay=e.day;
                 TextView h=tv(Lang.dayLabel(curDay),16,Color.WHITE,true);
                 h.setBackground(round(NAVY,12));h.setPadding(dp(14),dp(8),dp(14),dp(8));
                 LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
                 p.setMargins(0,dp(14),0,dp(2));h.setLayoutParams(p);list.addView(h);}
             list.addView(lessonCard(e,true));
+        }
+        if(shown.size()>peopleLimit){
+            Button more=ghostBtn("عرض المزيد ("+(shown.size()-peopleLimit)+" حصة أخرى)",ac2(teachers));
+            more.setLayoutParams(fullW(50));
+            more.setOnClickListener(v->{peopleLimit+=60;renderPeople(teachers);});
+            list.addView(more);
         }
     }
     void showDutyTab(){
@@ -1618,7 +1791,7 @@ public class MainActivity extends Activity {
             cell.setPadding(dp(6),dp(6),dp(6),dp(6));
             if(sel)cell.setBackground(roundStroke(Color.TRANSPARENT,16,themePrimary()));
             cell.setOnClickListener(v->{if(Store.colorTheme(this)==idx)return;
-                haptic(v);Store.setColorTheme(this,idx);colorTheme=idx;applyThemeInPlace();});
+                haptic(v);Store.setColorTheme(this,idx);colorTheme=idx;applyThemeInPlace();scheduleWidgetUpdate();NextLessonWidget.updateAll(this);});
             themeColors.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
         }
         setCard.addView(themeColors);
@@ -1755,7 +1928,7 @@ public class MainActivity extends Activity {
         LinearLayout gAbout=settingsGroup(body,"ℹ️ حول التطبيق والتحديث",
             "حول إصدار دليل استخدام تحديث about version guide update");
         LinearLayout about=card();gAbout.addView(about);
-        about.addView(tv("Schedule — إصدار 7.6.3",15,C_TEXT,true));
+        about.addView(tv("Schedule — إصدار 7.7.0",15,C_TEXT,true));
         Button guideB=ghostBtn("📖 دليل الاستخدام السريع",TEAL);
         guideB.setLayoutParams(fullW(52));guideB.setSingleLine(false);
         guideB.setOnClickListener(v->{haptic(v);userGuideDialog();});
@@ -2560,10 +2733,25 @@ public class MainActivity extends Activity {
             gridInfo.setText(tr(entries.isEmpty()?"لا توجد حصص بعد — امسح أو استورد ملف الحصص كاملًا (PDF) وستظهر كل جداول المعلمين والفصول هنا.":"لا حصص لهذا الاختيار."));
             return;
         }
-        Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
-        GridExport.draw(new Canvas(bmp),1754,1240,filtered,
-            gridSelected.equals("الجدول كاملًا")?"جدول المدرسة الأسبوعي":"جدول "+gridSelected,null,entries);
-        gridImage.setImageBitmap(bmp);gridImage.setTag(bmp);
+        // رسم الشبكة في الخلفية مع كاش: لا تجميد عند فتح الجداول أو تبديل الاختيار
+        String cacheKey=gridSelected+"|"+entries.size()+"|"+(entries.isEmpty()?0:entries.get(0).id+entries.get(entries.size()-1).id);
+        Bitmap cached=gridCache.get(cacheKey);
+        if(cached!=null){gridImage.setImageBitmap(cached);gridImage.setTag(cached);}
+        else{
+            final int token=++gridDrawToken;final String sel=gridSelected;
+            final List<Store.Entry> snap=new ArrayList<>(filtered);
+            final List<Store.Entry> allSnap=new ArrayList<>(entries);
+            gridInfo.setText(tr("جارٍ رسم الجدول…"));
+            new Thread(()->{
+                Bitmap bmp=Bitmap.createBitmap(1754,1240,Bitmap.Config.ARGB_8888);
+                GridExport.draw(new Canvas(bmp),1754,1240,snap,
+                    sel.equals("الجدول كاملًا")?"جدول المدرسة الأسبوعي":"جدول "+sel,null,allSnap);
+                runOnUiThread(()->{if(token!=gridDrawToken||gridImage==null)return;
+                    if(gridCache.size()>4)gridCache.clear();
+                    gridCache.put(cacheKey,bmp);
+                    gridImage.setImageBitmap(bmp);gridImage.setTag(bmp);});
+            }).start();
+        }
         LinkedHashSet<String> ts=new LinkedHashSet<>(),cs=new LinkedHashSet<>();
         for(Store.Entry e:filtered){ts.add(e.teacher);cs.addAll(classSet(e.classes));}
         gridInfo.setText(tr(gridSelected+" — "+filtered.size()+" حصة | "+ts.size()+" معلم | "+cs.size()+" فصل — الأعمدة بأوقات الحصص الحقيقية والخلية «فارغة» خانة خالية (مرّر أفقيًا لتكبير العرض)"));

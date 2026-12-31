@@ -12,10 +12,25 @@
     <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="" android:textColor="#BFE3FF" android:textSize="12sp"
         android:maxLines="1" android:ellipsize="end"/>
+    <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#FDE68A" android:textSize="14sp" android:textStyle="bold" android:visibility="gone"/>
     <ListView android:id="@+id/widget_list" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:layout_marginTop="6dp"
         android:divider="@android:color/transparent" android:dividerHeight="4dp"
         android:scrollbars="vertical"/>
+    <TextView android:id="@+id/widget_supervision" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="" android:textColor="#FDE68A" android:textSize="12sp" android:textStyle="bold"
+        android:maxLines="1" android:ellipsize="end"/>
+    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp">
+        <Button android:id="@+id/widget_attendance_btn" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:text="✓ الحضور" android:textColor="#064E3B"
+            android:textSize="13sp" android:textStyle="bold" android:background="#FFFFFF"/>
+        <Button android:id="@+id/widget_refresh_btn" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:text="🔄 تحديث" android:textColor="#082F6E"
+            android:textSize="13sp" android:textStyle="bold" android:background="#E0F2FE"
+            android:layout_marginStart="6dp"/>
+    </LinearLayout>
     <TextView android:id="@+id/widget_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="" android:textColor="#E0F2FE" android:textSize="13sp" android:gravity="center"
         android:padding="10dp"/>
